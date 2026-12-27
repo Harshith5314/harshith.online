@@ -1,0 +1,41 @@
+---
+import Layout from '../../layouts/Layout.astro'
+import Board from '../../components/Board.astro'
+import Job from '../../components/Job.astro'
+import { boards, jobs } from '../../lib/catalog'
+import { state } from '../../lib/time'
+export function getStaticPaths() {
+  return [
+    ...Object.keys(boards).map((k) => ({ params: { part: k === 'jobs' ? undefined : k } })),
+    ...jobs.map((j) => ({ params: { part: j.slug } })),
+  ]
+}
+const kind = Astro.params.part || 'jobs',
+  j = jobs.find((x) => x.slug === kind)
+const active = j && state(j, Date.now())
+const schema =
+  j && active?.active && j.postedOn
+    ? {
+        '@type': 'JobPosting',
+        title: j.role,
+        datePosted: j.postedOn,
+        description: j.summary,
+        validThrough: new Date(active.end - 1).toISOString(),
+        hiringOrganization: { '@type': 'Organization', name: j.company },
+        jobLocation: j.locations.map((city) => ({
+          '@type': 'Place',
+          address: { '@type': 'PostalAddress', addressLocality: city, addressCountry: 'IN' },
+        })),
+      }
+    : undefined
+---
+
+<Layout
+  title={j ? j.role + ' at ' + j.company : boards[kind]}
+  desc={j?.summary}
+  schema={schema}
+  noindex={kind === 'expired' || (!!j && !active?.active)}
+>
+  {j && <Job job={j} detail />}<Board kind={j ? 'related' : kind} exclude={j?.id} />
+  <script src="../../scripts/jobs.ts"></script>
+</Layout>

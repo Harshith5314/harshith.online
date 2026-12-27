@@ -1,0 +1,109 @@
+---
+import { resources, tools } from '../lib/catalog'
+import { href } from '../lib/links'
+import Save from './Save.astro'
+import { Bot, BookOpen, ClipboardCheck, ArrowUpRight, Share2 } from 'lucide-astro'
+interface Props {
+  mode: 'resources' | 'tools'
+  saved?: boolean
+  featured?: boolean
+  only?: string
+}
+const { mode, saved, featured, only } = Astro.props
+const items = mode === 'resources' ? resources : tools
+---
+
+<div class="cards">
+  {
+    items
+      .filter((i) => (only ? i.id === only : !featured || !('url' in i) || !!i.url))
+      .slice(0, featured ? 3 : undefined)
+      .map((r, i) => {
+        const key = mode[0] + ':' + r.id,
+          tool = 'tier' in r,
+          link = href(tool ? 'tools#' + r.id : 'resources/' + r.id)
+        const Icon = tool ? Bot : r.category === 'Placements' ? ClipboardCheck : BookOpen
+        return (
+          <article
+            id={r.id}
+            class="panel item"
+            hidden={saved}
+            data-saved-card={saved ? key : undefined}
+            data-find={JSON.stringify(r)}
+            data-categories={JSON.stringify(tool ? r.categories : [r.category])}
+          >
+            <div class="row">
+              <>
+                <span class:list={['symbol', 'tone' + (i % 3)]}>
+                  {!tool && r.thumbnail ? (
+                    <img src={href(r.thumbnail)} alt="" width="44" height="44" />
+                  ) : (
+                    <Icon />
+                  )}
+                </span>
+                <small>{tool ? r.tier : r.category}</small>
+                <button class="icon push" data-share={link} aria-label={'Share ' + r.title}>
+                  <Share2 size={17} />
+                </button>
+                <Save id={key} title={r.title} />
+              </>
+            </div>
+            {featured ? (
+              <h3>
+                <a href={tool ? r.url : link}>{r.title}</a>
+              </h3>
+            ) : (
+              <h2>
+                <a href={tool ? r.url : link}>{r.title}</a>
+              </h2>
+            )}
+            <p>{r.description}</p>
+            {tool ? (
+              <>
+                <small>{r.limit}</small>
+                {!featured && (
+                  <>
+                    <p>
+                      Best for {r.best.toLowerCase()} · {r.features.join(' · ')}
+                    </p>
+                    <small>
+                      {r.license} <a href={r.pricing}>Pricing checked {r.checked}</a>
+                    </small>
+                    <p>
+                      Also explore{' '}
+                      {tools
+                        .filter((t) => r.alternatives.includes(t.id))
+                        .map((t) => (
+                          <a href={href('tools#' + t.id)}>{t.title} </a>
+                        ))}
+                    </p>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <small>
+                  {r.format} · {r.level} · {r.updated}
+                </small>
+                {r.keyword && <p>DM keyword · {r.keyword}</p>}
+                {!r.url && <strong>Guide link pending</strong>}
+                {r.post && <a href={r.post}>Instagram post</a>}
+              </>
+            )}
+            {(!only || r.url) && (
+              <a class="link row" href={tool ? r.url : only ? href(r.url!) : link}>
+                {tool
+                  ? 'Visit tool'
+                  : only
+                    ? r.format === 'PDF'
+                      ? 'Download PDF'
+                      : 'Open resource'
+                    : 'View resource'}{' '}
+                <ArrowUpRight size={16} />
+              </a>
+            )}
+          </article>
+        )
+      })
+  }
+</div>

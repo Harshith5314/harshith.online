@@ -1,0 +1,51 @@
+---
+import Layout from '../layouts/Layout.astro'
+import { info, issue } from '../lib/catalog'
+import c from '../data/site.json'
+import s from '../data/socials.json'
+export function getStaticPaths() {
+  return Object.keys(info).map((page) => ({ params: { page } }))
+}
+const k = Astro.params.page!
+const copy: Record<string, string> = {
+  about:
+    c.owner +
+    ' curates job leads, interview practice and browser tools for students and developers in India.',
+  contact:
+    'Reach the editor on Instagram. For corrections, include a public link and the field to check.',
+  privacy:
+    'No analytics, tracking cookies or resume uploads. Preferences, saved items, reading progress and opted-in resumes stay in this browser. Clear them from Saved. Hosts can process request logs. External destinations have their own policies.',
+  terms:
+    'Use the materials for learning. Confirm deadlines and eligibility with employers. No selection or hiring outcome is guaranteed. External content belongs to its owners.',
+  disclaimer:
+    'We are independent of the employers listed here. Early closures can occur between checks.',
+}
+---
+
+<Layout title={info[k]}
+  ><article class="prose">
+    <h1>{info[k]}</h1>
+    {
+      copy[k] ? (
+        <p>{copy[k]}</p>
+      ) : (
+        <>
+          <>
+            <p>
+              GitHub issues are public. Include only public links and details. Never include resumes,
+              private messages or contact information.
+            </p>
+            <a class="btn" href={issue(k)}>
+              Open issue form ↗
+            </a>
+          </>
+        </>
+      )
+    }
+    <p>
+      Only official apply links. We never charge money for jobs. Verify on the company site before
+      applying.
+    </p>
+    <a href={s.instagram}>{s.handle}</a>
+  </article></Layout
+>

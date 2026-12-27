@@ -1,0 +1,71 @@
+# Release QA — 27 December 2026
+
+**Status: local implementation and test builds complete; not production-ready until outstanding gates are addressed and the owner authorizes publication.** No merge, DNS purchase or deployment. Production has no verified live vacancies: an unverified lead is held in pending intake. Synthetic examples are isolated in tests and the fixture preview.
+
+## Reproduction
+
+Node 24, npm, Astro 5.16.6, Playwright 1.55.1, Chromium 131.0.6778.0, Lighthouse 12.8.2. Test commands are in README. Results below concern the tested static build, not a live host. Screenshots and raw reports are kept in ignored artifacts/ (not dist).
+
+| # | Gate / command | Status | Expected → observed / evidence |
+|---|---|---|---|
+| 1 | `npm ci --offline` (separate clean checkout) | PASS | Lockfile installation → 639 packages installed; build and checks completed. npm reports dependency deprecation and install-script notices. |
+| 2 | `npm run build` | PASS | Static output within budgets → 57 Astro pages, 89 files, 3,508,629 bytes. |
+| 3 | `npm run check` | PASS | No diagnostics → 31 checked files, 0 errors/warnings/hints. |
+| 4 | `npm test` | PASS | Reject invalid input → invalid dates/ranges/live fields rejected. |
+| 5 | `npm test` | PASS | Duplicate ID, slug, requisition and tracking-equivalent apply URL rejected. |
+| 6 | `npm test` | PASS | HTTP, deceptive host, wrong tenant and credentials rejected. |
+| 7 | `npm test`; fixture browser | PASS | Case-insensitive search across role, team, requisition, batch, experience, opportunity, employment, mode, location, qualification, skills and company. |
+| 8 | `npm test`; fixture browser | PASS | Combined filters, unknown batches, incompatible salary units and descending comparable salary ordering pass. |
+| 9 | Fixture browser, extended browser, unit | PASS | Direct URL, history, reset, search updates, fresher/internship/remote/experienced presets verified. |
+| 10 | Fixture browser | PASS | Visible count 12 then 15; toggles grid and supports list. |
+| 11 | `npm test`; fixture and extended browser | PASS | IST and New York DST immediately before/at/after; fixture exact expiry verified in America/New_York browser timezone. |
+| 12 | Unit/fixture browser | PASS | Manual closure excluded; focus/pageshow updates; expired archive and saved closed entry checked. |
+| 13 | Fixture browser | PASS | No active href on detail or saved expired job after exact cutoff, including sticky controls. |
+| 14 | Fixture and extended browser | PASS | Bookmark persists across navigation; denied localStorage produces page-only state and visible notice. |
+| 15 | Root browser | PASS | Save resource/tool, export, valid import, malformed import rejection. |
+| 16 | Root browser, validation/build | PASS | Search, zero-live-job empty state, production/fixture separation. |
+| 17 | Root and extended browser | PASS | Dark/light/system cycle and reload, changing system scheme retain system setting. |
+| 18 | Root/fixture browser | PASS | Mobile drawer, bottom navigation, sticky CTA rendered and no sticky overlap reported. |
+| 19 | Root/fixture browser | PASS | No horizontal overflow at 320/360/390/430/768/1024/1440/1920 CSS px (also 1366). |
+| 20 | Root/fixture and extended browser | PASS | Heading/control width and sticky overlap pass; expanded filter bounds and a very long synthetic title verified. Visually inspected 16 desktop/mobile screenshots. |
+| 21 | Root browser | BLOCKED | CSS zoom 200% on home passed overflow assertion; manual browser zoom and entire-site readability not fully verified. |
+| 22 | `python tests/output.py`; nested output; browser | PASS | Root 58 HTML pages/3,575 references; nested 73 pages/5,435 references; missing URL returns 404. External application URL configuration validated; external availability not guaranteed. |
+| 23 | Root/fixture browser | PASS | No page errors, unexpected console failures or external HTTP requests during tested flows; empty failure arrays. |
+| 24 | Root and extended browser | PASS | Keyboard search, Escape, 35 sequential Tab presses remain within modal focus cycle, drawer focus restored. |
+| 25 | Root browser / axe | BLOCKED | WCAG 2.0/2.1 A/AA axe checks home/jobs/resources/light report zero violations; full manual contrast/label audit remains. |
+| 26 | `npm run build`; output checker | PASS | RSS, XML sitemap and robots generated, parseable and root/nested links checked. |
+| 27 | Output checker, schema tests | PASS | Canonical paths consistent; no production fake JobPosting; fixture eligible and expired structured data checked by build/validation. |
+| 28 | Root/fixture and extended browser | BLOCKED | Service worker ready/controller, offline fallback, reconnect, manifest prerequisites, old cache cleanup and unrelated cache preservation verified. Physical handset installation remains unrun. |
+| 29 | Root browser | PASS | Draft save, reset/restore/delete, A4 print PDF, local PDF text extraction and pasted text analyzer tested using synthetic document. |
+| 30 | Root browser, `npm test` | PASS | Every utility example output, clear, empty-input error and core conversion tests passed. |
+| 31 | Root and extended browser | PASS | No unexpected network requests with synthetic resume; draft storage isolated from bookmarks, deletion and denied storage tested. |
+| 32 | Root build/preview, headers | PASS (local) | Cloudflare configuration and CSP through local test server verified. Live host checks BLOCKED (not authorized). |
+| 33 | `node tests/fixture-build.mjs`; fixture browser | PASS (local) | Nested 72 Astro pages/104 files/5,749,631 bytes; jobs/detail/404/assets and service worker scope verified locally. Live GitHub Pages checks BLOCKED (not authorized). |
+| 34 | Dependency and static output inspection | PASS | No required paid services, runtime AI, database or server dependency. |
+| 35 | `npm run audit:mobile` (three runs per page) | FAIL | All category medians >=95, LCP <2.5s, CLS <0.1 required. Performance below target for jobs and JSON. See table and raw reports. |
+
+38/38 unit tests passed, 23/23 root browser cases, 3/3 nested browser cases and 5/5 supplemental browser cases passed (31 total). Browser failure JSON arrays empty. Run supplementary checks with `CHROME_PATH=/path/to/chromium node tests/extended.mjs` after root and fixture builds.
+
+## Lighthouse mobile
+
+Default Lighthouse simulated mobile throttling, navigation mode. Browser version above; three runs per page. Raw JSON: artifacts/release/{home,jobs,resources-prep,tools-json}-{1,2,3}.json; artifacts/release/summary.json. Medians:
+
+| Page | Performance | Accessibility | Best practices | SEO | LCP ms | CLS |
+|---|---:|---:|---:|---:|---:|---:|
+| Home | 98 | 100 | 100 | 100 | 1731 | 0 |
+| Jobs | 90 | 100 | 100 | 100 | 1512 | 0.0325 |
+| Resource /prep/ | 99 | 100 | 100 | 100 | 1456 | 0 |
+| JSON utility | 90 | 100 | 100 | 100 | 1587 | 0 |
+
+Performance varied substantially between runs. Local-only dependency bundles, reduced layout shifts, deferred interactivity and lighter static output were tested. Measured TBT for representative failed runs was 400 ms (jobs) and 375 ms (JSON); the jobs trace attributed many long tasks to unattributable browser work, while JSON showed style/layout and startup script activity. Rerun on an idle machine and diagnose these tasks; do not substitute estimates. Simulated throttling: 150 ms RTT, 1,638.4 kbps throughput, 4x CPU slowdown, 412x823 CSS px, DPR 1.75.
+
+## Screenshot evidence
+
+artifacts/screens/{home,empty,resources,saved,resume,tools,fixture-board,fixture-detail}-{1366,360}.png. Fixture examples use synthetic data and must never be published. Inspect additional widths and manually test real handset installation before release.
+
+## Next unfinished steps
+
+- Complete blocked coverage and performance target, then rerun affected tests and visual checks.
+- GitHub connector returns 403 for writes and has no installation for this repository. Feature branch currently contains initial ignore and data files only; full source is locally committed. Grant repository-scoped connector access or push from an authenticated Git checkout. Never merge or deploy without authorization.
+- Verify candidate vacancies directly on authorized employer sites before changing pending entries to published jobs.
+- Supply assigned host URL, set SITE_URL, deploy only with owner authorization, and verify real host headers, canonical URLs, install/offline and external application destinations.

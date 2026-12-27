@@ -1,0 +1,183 @@
+---
+import { jobs, jobPath, boards } from '../lib/catalog'
+import { href } from '../lib/links'
+import Job from './Job.astro'
+import { SlidersHorizontal, LayoutGrid, ArrowRight } from 'lucide-astro'
+interface Props {
+  kind: string
+  exclude?: string
+}
+const { kind, exclude } = Astro.props
+const full = kind in boards
+const unique = (values: (string | null)[]) => [...new Set(values.filter(Boolean))].sort()
+const facets = {
+  batch: Array.from({ length: 9 }, (_, i) => String(2022 + i)),
+  experience: ['Fresher', 'Experienced'],
+  type: unique([
+    'Internship',
+    'Apprenticeship',
+    'Off-campus',
+    ...jobs.flatMap((j) => j.opportunityTypes),
+  ]),
+  employment: unique(['Full-time', 'Part-time', ...jobs.map((j) => j.employmentType)]),
+  mode: ['Remote', 'Hybrid', 'On-site'],
+  location: unique(jobs.flatMap((j) => j.locations)),
+  qualification: unique(jobs.flatMap((j) => j.qualifications)),
+  skill: unique(jobs.flatMap((j) => [...j.requiredSkills, ...j.preferredSkills])),
+  company: unique(jobs.map((j) => j.company)),
+}
+---
+
+<section data-board={kind}>
+  {
+    full ? (
+      <>
+        <>
+          <h1>{boards[kind]}</h1>
+          <div class="tags presets">
+            {Object.entries(boards).map(([k, n]) => (
+              <a aria-current={k === kind ? 'page' : undefined} href={jobPath(k)}>
+                {n}
+              </a>
+            ))}
+          </div>
+        </>
+        <form id="filters">
+          <div class="row wrapline">
+            <>
+              <input
+                type="search"
+                name="q"
+                placeholder="Search roles, skills or companies"
+                aria-label="Search jobs"
+              />
+              <button type="button" data-dialog="facets" class="outline">
+                <SlidersHorizontal size={17} /> Filters
+              </button>
+              <select aria-label="Sort" name="sort">
+                {Object.entries({new:'Newest',old:'Oldest',end:'Nearest deadline',pay:'Highest salary',company:'Company'}).map(([value,label])=><option value={value}>{label}</option>)}
+              </select>
+              <button type="button" id="view" aria-label="Toggle grid view" class="icon">
+                <LayoutGrid />
+              </button>
+            </>
+          </div>
+          <dialog id="facets" aria-label="Job filters">
+            <>
+              <button type="button" class="icon close" aria-label="Close">
+                ×
+              </button>
+              <h2>Filters</h2>
+            </>
+            {Object.entries(facets).map(
+              ([k, options]) =>
+                options.length > 0 && (
+                  <fieldset>
+                    <legend>{k}</legend>
+                    {options.map((o) => (
+                      <label>
+                        <input type="checkbox" name={k} value={o} /> {o}
+                      </label>
+                    ))}
+                  </fieldset>
+                ),
+            )}
+            <>
+              <label>
+                Posted since
+                <input type="date" name="since" />
+              </label>
+              <label>
+                <input type="checkbox" name="soon" value="yes" /> Closing within 3 days
+              </label>
+            </>
+            <fieldset>
+              <>
+                <legend>Disclosed salary</legend>
+                <label>
+                  Currency and period
+                  <select name="unit" aria-label="Salary currency and period">
+                    <option value="INR/month">INR/month</option>
+                    {unique(
+                      jobs
+                        .filter(
+                          (j) => j.currency && j.currency + '/' + j.compensationPeriod !== 'INR/month',
+                        )
+                        .map((j) => j.currency + '/' + j.compensationPeriod),
+                    ).map((x) => (
+                      <option>{x}</option>
+                    ))}
+                  </select>
+                </label>
+              </>
+              <>
+                <label>
+                  Minimum
+                  <input type="number" min="0" name="min" />
+                </label>
+                <label>
+                  Maximum
+                  <input type="number" min="0" name="max" />
+                </label>
+              </>
+            </fieldset>
+            <button type="button" class="btn close done">
+              Show results
+            </button>
+          </dialog>
+          <>
+            <div class="tags" id="chips" />
+            <div class="row">
+              <>
+                <strong id="matches" aria-live="polite" />
+                <button type="reset" class="push">
+                  Clear all
+                </button>
+              </>
+            </div>
+          </>
+        </form>
+      </>
+    ) : (
+      <div class="heading">
+        <>
+          <h2>
+            {kind === 'latest'
+              ? 'Latest jobs'
+              : kind === 'related'
+                ? 'Related opportunities'
+                : 'Closing soon'}
+          </h2>
+          <a href={jobPath(kind === 'soon' ? 'closing-soon' : 'jobs')}>
+            View all <ArrowRight size={16} />
+          </a>
+        </>
+      </div>
+    )
+  }
+  <div class="results">{jobs.filter((j) => j.id !== exclude).map((job) => <Job job={job} />)}</div>
+  <div class="empty panel" hidden>
+    <strong
+      >{
+        kind === 'latest'
+          ? 'No verified openings right now'
+          : kind === 'soon'
+            ? 'No active deadlines in the next three days'
+            : 'No matching roles'
+      }</strong
+    ><p>
+      {
+        kind === 'latest'
+          ? 'Only confirmed employer links appear here. Explore our preparation materials while you wait.'
+          : 'Try another category or explore the guides.'
+      }
+    </p><a href={href('resources')}>Explore resources →</a>
+  </div>
+  {
+    full && (
+      <button hidden class="outline" id="more">
+        Load more
+      </button>
+    )
+  }
+</section>

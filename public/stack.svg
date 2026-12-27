@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 360" fill="none">
+<defs>
+<pattern id="p" width="80" height="44" patternUnits="userSpaceOnUse"><path d="M0 0L80 44M0 44L80 0" stroke="#64e9bd" opacity=".14"/></pattern>
+<radialGradient id="g"><stop stop-color="#30ffc7" stop-opacity=".4"/><stop offset="1" stop-color="#14c8a1" stop-opacity="0"/></radialGradient>
+<linearGradient id="face" x2=".8" y2="1"><stop stop-color="#1f534d"/><stop offset=".52" stop-color="#123533"/><stop offset="1" stop-color="#246059"/></linearGradient>
+<linearGradient id="edge"><stop stop-color="#3db59b"/><stop offset=".04" stop-color="#154642"/><stop offset=".46" stop-color="#186558"/><stop offset=".5" stop-color="#57e7bd"/><stop offset=".55" stop-color="#10352f"/><stop offset=".95" stop-color="#105850"/><stop offset="1" stop-color="#6fffd0"/></linearGradient>
+<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+<path id="tile" d="M125 119Q109 110 125 101L243 36Q260 27 277 36L395 101Q411 110 395 119L277 184Q260 193 243 184Z"/>
+<g id="layer">
+<path d="M117 110V131Q117 136 125 140L243 205Q260 214 277 205L395 140Q403 136 403 131V110" fill="url(#edge)" stroke="#58cba9"/>
+<use href="#tile" fill="url(#face)" stroke="#94ffdd" stroke-width="2"/>
+<use href="#tile" transform="translate(26 11) scale(.9)" stroke="#59e9ba" opacity=".35"/>
+<path d="M308 178l25-14m8-4 6-3m9-5 5-3" stroke="#78ffce" stroke-width="4" stroke-linecap="round"/>
+</g>
+<path id="code" d="M225 89l-37 21 37 21m70-42 37 21-37 21m-19-58-32 74" stroke="#83ffcd" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+<g id="node"><circle r="13" fill="#4fffd1" filter="url(#blur)" opacity=".55"/><circle r="4" fill="#92ffda"/></g>
+</defs>
+<rect width="520" height="360" fill="url(#p)"/>
+<ellipse cx="260" cy="200" rx="255" ry="160" fill="url(#g)"/>
+<path d="M30 99l110 60v44l85 47M483 111l-92 50v44l-86 47M73 261l90-50M456 271l-110-60M103 51l90 49M390 59l-88 48" stroke="#48dfae"/>
+<use href="#node" x="30" y="99"/><use href="#node" x="483" y="111"/><use href="#node" x="73" y="261"/><use href="#node" x="456" y="271"/><use href="#node" x="103" y="51"/><use href="#node" x="390" y="59"/>
+<use href="#layer" y="112"/><use href="#tile" y="90" fill="#49ffc2" filter="url(#blur)"/><use href="#layer" y="56"/><use href="#tile" y="34" fill="#49ffc2" filter="url(#blur)"/><use href="#layer"/>
+<use href="#code" filter="url(#blur)"/><use href="#code"/>
+</svg>

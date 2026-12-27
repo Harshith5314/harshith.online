@@ -1,0 +1,127 @@
+---
+import type { Job } from '../lib/schema'
+import { href } from '../lib/links'
+import { resources } from '../lib/catalog'
+import { MapPin, BadgeCheck, ArrowUpRight, Share2 } from 'lucide-astro'
+import Save from './Save.astro'
+interface Props {
+  job: Job
+  detail?: boolean
+  saved?: boolean
+}
+const { job: j, detail, saved } = Astro.props,
+  path = href('jobs/' + j.slug),
+  url = encodeURIComponent(new URL(path, Astro.site).href)
+const pay =
+  [j.salaryMin, j.salaryMax].filter((x) => x !== null).join(' – ') ||
+  (j.stipend !== null ? 'Stipend ' + j.stipend : '')
+---
+
+<article
+  class="job panel"
+  data-job={j.id}
+  data-saved-card={saved ? 'j:' + j.id : undefined}
+  hidden={!detail && !saved}
+>
+  <div class="row">
+    <span class="symbol"
+      >{
+        j.companyLogo ? (
+          <img width="36" height="36" alt="" src={href(j.companyLogo)} />
+        ) : (
+          j.company.slice(0, 2)
+        )
+      }</span
+    ><div>
+      <strong>{j.company}</strong><small class="row"
+        ><BadgeCheck size={15} />Verified {j.verifiedOn}</small>
+    </div><div class="push row">
+      <button class="icon" aria-label="Share role" data-share={path}><Share2 size={18} /></button><Save
+        id={'j:' + j.id}
+        title={j.role}
+      />
+    </div>
+  </div>
+  {
+    detail ? (
+      <h1>{j.role}</h1>
+    ) : (
+      <h2>
+        <a href={path}>{j.role}</a>
+      </h2>
+    )
+  }
+  <p>{[j.team, j.employmentType, j.workMode, ...j.experienceLevels].filter(Boolean).join(' · ')}</p>
+  <p class="row"><MapPin size={16} />{j.locations.join(' · ')}</p>
+  <div class="tags">
+    {[...j.opportunityTypes, ...j.requiredSkills.slice(0, 4)].map((v) => <span>{v}</span>)}<span
+      data-fresh
+      hidden>New</span>
+  </div>
+  {
+    pay && (
+      <strong>
+        {j.currency} {pay} / {j.compensationPeriod}
+      </strong>
+    )
+  }
+  <details open={detail}>
+    <summary>Eligibility & details</summary>
+    <p>{j.eligibility}</p><p>{[...j.qualifications, ...j.eligibleBatches].join(' · ')}</p>
+    {
+      (j.experienceMin !== null || j.experienceMax !== null) && (
+        <p>
+          Years required · {j.experienceMin ?? 'Up to'}{' '}
+          {j.experienceMax !== null ? '– ' + j.experienceMax : '+'}
+        </p>
+      )
+    }
+    {j.reqId && <p>Requisition {j.reqId}</p>}{j.postedOn && <p>Posted {j.postedOn}</p>}
+  </details>
+  {
+    detail && (
+      <div class="prose">
+        <p>{j.summary}</p>
+        {[j.responsibilities, j.requiredSkills, j.preferredSkills, j.applicationSteps].map(
+          (arr, i) =>
+            arr.length > 0 && (
+              <div data-instructions={i === 3 ? 'yes' : undefined}>
+                <h2>{['Responsibilities', 'Required skills', 'Preferred skills', 'How to apply'][i]}</h2>
+                <ul>
+                  {arr.map((s) => (
+                    <li>{s}</li>
+                  ))}
+                </ul>
+              </div>
+            ),
+        )}
+        {resources
+          .filter((r) => j.preparationResources.includes(r.id))
+          .map((r) => (
+            <a href={href('resources/' + r.id)}>{r.title}</a>
+          ))}
+        <div class="row wrapline">
+          <>
+            <a href={'https://wa.me/?text=' + url}>WhatsApp</a>
+            <a href={'https://t.me/share/url?url=' + url}>Telegram</a>
+            <a href={'https://www.linkedin.com/sharing/share-offsite/?url=' + url}>LinkedIn</a>
+            <button data-copy data-share={path}>
+              Copy link
+            </button>
+            <a href={href('report')}>Report a job</a>
+          </>
+        </div>
+      </div>
+    )
+  }
+  <small>Deadline · {j.deadline} ({j.deadlineTimezone || 'Asia/Kolkata'})</small>
+  <div class:list={['row', 'actions', detail && 'stick']}>
+    <strong data-countdown>Checking status</strong>{!detail && <a href={path}>Details</a>}<a
+      class="btn push"
+      data-apply
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-disabled="true">Apply <ArrowUpRight size={16} /></a>
+  </div>
+  <noscript>Availability requires JavaScript. Confirm with the employer before applying.</noscript>
+</article>

@@ -1,0 +1,21 @@
+---
+import Layout from '../../layouts/Layout.astro'
+import Cards from '../../components/Cards.astro'
+import Filter from '../../components/Filter.astro'
+import { href } from '../../lib/links'
+---
+
+<Layout title="AI tools"
+  ><div class="heading">
+    <h1>AI tools</h1><a href={href('tools/utilities')}>Developer utilities →</a>
+  </div>
+  <p>
+    Free access and paid upgrades vary by provider. Check the linked limits before starting a project.
+  </p>
+  <Filter
+    categories={'Coding|Research|Productivity|Writing|Images|Video|Voice|Presentations|Automation|Agents|Design|Resumes|Learning'.split(
+      '|',
+    )}
+  />
+  <Cards mode="tools" /></Layout
+>

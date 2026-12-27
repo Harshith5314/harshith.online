@@ -1,0 +1,113 @@
+---
+import Layout from '../layouts/Layout.astro'
+import Board from '../components/Board.astro'
+import Cards from '../components/Cards.astro'
+import { guides, news, resources } from '../lib/catalog'
+import { href } from '../lib/links'
+import c from '../data/site.json'
+import socials from '../data/socials.json'
+import {
+  ArrowRight,
+  LibraryBig,
+  ArrowUpRight,
+  FileText,
+  CodeXml,
+  Sparkles,
+  GraduationCap,
+  Instagram,
+} from 'lucide-astro'
+const lines = c.tagline.split('. ')
+const quick = [
+  ['Resume builder', 'Create a printable CV', 'tools/resume-builder', FileText],
+  ['Developer tools', 'Format, convert & test', 'tools/utilities', CodeXml],
+  ['AI directory', 'Compare free plans', 'tools', Sparkles],
+  ['Study guides', 'Practice for interviews', 'learn', GraduationCap],
+] as const
+---
+
+<Layout title="Student & developer hub">
+  <section class="hero">
+    <img width="520" height="360" src={href('stack.svg')} alt="" fetchpriority="high" /><div>
+      <div class="eyebrow"><i></i> STUDENT & DEVELOPER HUB</div>
+      <h1>{lines[0]}.<br /><em>{lines[1]}.</em><br />{lines[2]}</h1>
+      <p>{c.description}</p>
+      <div class="row">
+        <a class="btn" href={href('jobs')}>Explore jobs <ArrowRight size={17} /></a><a
+          class="outline"
+          href={href('resources')}><LibraryBig size={17} />Explore resources</a>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="heading">
+      <h2>Quick access</h2><a href={href('tools/utilities')}>All utilities <ArrowRight size={16} /></a>
+    </div>
+    <div class="quick">
+      {
+        quick.map(([n, d, p, I], i) => (
+          <a class="panel" href={href(p)}>
+            <>
+              <div class="row">
+                <>
+                  <span class={'symbol tone' + i}>
+                    <I />
+                  </span>
+                  <ArrowUpRight class="push" size={18} />
+                </>
+              </div>
+              <h3>{n}</h3>
+              <small>{d}</small>
+            </>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+  <div class="stats">
+    {
+      ['Active jobs', 'Employers', 'Internships', 'Added today'].map((n) => (
+        <div>
+          <strong data-stat>0</strong> {n}
+        </div>
+      ))
+    }<div><strong>{resources.filter((r) => r.url).length}</strong> Resources</div>
+  </div>
+  <div class="split"><Board kind="latest" /><Board kind="soon" /></div>
+  {
+    (['resources', 'tools'] as const).map((m) => (
+      <section>
+        <>
+          <div class="heading">
+            <>
+              <h2>{m === 'resources' ? 'Selected resources' : 'Featured AI tools'}</h2>
+              <a href={href(m)}>View all →</a>
+            </>
+          </div>
+          <Cards mode={m} featured />
+        </>
+      </section>
+    ))
+  }
+  <div class="split">
+    {
+      [guides, news].map((arr, i) => (
+        <section>
+          <h2>{i ? 'News archive' : 'Latest guides'}</h2>
+          {arr.slice(0, 3).map((p) => (
+            <a class="line" href={href((i ? 'news/' : 'learn/') + p.id)}>
+              {p.data.title} <small>{p.data.date}</small>
+            </a>
+          ))}
+        </section>
+      ))
+    }
+  </div>
+  <section class="panel row wrapline">
+    <Instagram /><a href={socials.instagram}>{socials.handle}</a>{
+      (socials.posts as { url: string; title: string }[]).map((p) => <a href={p.url}>{p.title}</a>)
+    }{socials.whatsapp && <a href={socials.whatsapp}>Join WhatsApp</a>}{
+      socials.telegram && <a href={socials.telegram}>Join Telegram</a>
+    }
+  </section>
+  <script src="../scripts/jobs.ts"></script></Layout
+>

@@ -1,0 +1,14 @@
+---
+import { Bookmark } from 'lucide-astro'
+interface Props {
+  id: string
+  title: string
+}
+---
+
+<button
+  class="icon save"
+  data-save={Astro.props.id}
+  aria-label={'Bookmark ' + Astro.props.title}
+  aria-pressed="false"><Bookmark size={19} /></button
+>
