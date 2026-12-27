@@ -128,7 +128,7 @@ try {
   }
   const nojs = await browser.newPage({ javaScriptEnabled: false })
   await nojs.goto(root.url + 'jobs/')
-  assert.match(await nojs.locator('#matches').textContent(), /^0 results$/)
+  assert.equal((await nojs.locator('#matches').textContent()).trim(), '0 results')
   assert.ok(await nojs.locator('.empty').isVisible())
   await nojs.goto(nested.url + 'jobs/')
   assert.equal(await nojs.locator('.job:visible').count(), 12)
