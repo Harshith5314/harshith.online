@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.astro/
+.env*
+private/
+coverage/
+artifacts/
+*.log
+*.local
+.DS_Store
+!.env.example
+.fixture-*/
