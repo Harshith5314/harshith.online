@@ -1,6 +1,6 @@
 # Release QA — 27 December 2026
 
-**Status: local implementation and test builds complete; not production-ready until outstanding gates are addressed and the owner authorizes publication.** No merge, DNS purchase or deployment. Production has no verified live vacancies: an unverified lead is held in pending intake. Synthetic examples are isolated in tests and the fixture preview.
+**Status: 35/35 local release gates passed, feature branch synchronized. Production deployment remains unauthorized and live-host/handset checks are outstanding.** No merge, DNS purchase or deployment. Production has no verified live vacancies: an unverified lead is held in pending intake. Synthetic examples are isolated in tests and the fixture preview.
 
 ## Reproduction
 
@@ -17,7 +17,7 @@ Node 24, npm, Astro 5.16.6, Playwright 1.55.1, Chromium 131.0.6778.0, Lighthouse
 | 7 | `npm test`; fixture browser | PASS | Case-insensitive search across role, team, requisition, batch, experience, opportunity, employment, mode, location, qualification, skills and company. |
 | 8 | `npm test`; fixture browser | PASS | Combined filters, unknown batches, incompatible salary units and descending comparable salary ordering pass. |
 | 9 | Fixture browser, extended browser, unit | PASS | Direct URL, history, reset, search updates, fresher/internship/remote/experienced presets verified. |
-| 10 | Fixture browser | PASS | Visible count 12 then 15; toggles grid and supports list. |
+| 10 | Fixture browser | PASS | Visible count 12 then 15; grid mode persisted across navigation and list mode persisted after reload. |
 | 11 | `npm test`; fixture and extended browser | PASS | IST and New York DST immediately before/at/after; fixture exact expiry verified in America/New_York browser timezone. |
 | 12 | Unit/fixture browser | PASS | Manual closure excluded; focus/pageshow updates; expired archive and saved closed entry checked. |
 | 13 | Fixture browser | PASS | No active href on detail or saved expired job after exact cutoff, including sticky controls. |
@@ -42,13 +42,26 @@ Node 24, npm, Astro 5.16.6, Playwright 1.55.1, Chromium 131.0.6778.0, Lighthouse
 | 32 | Root build/preview, headers | PASS (local) | Cloudflare configuration and CSP through local test server verified. Live host checks BLOCKED (not authorized). |
 | 33 | `node tests/fixture-build.mjs`; fixture browser | PASS (local) | Nested 72 Astro pages/104 files/5,749,592 bytes; jobs/detail/404/assets and service worker scope verified locally. Live GitHub Pages checks BLOCKED (not authorized). |
 | 34 | Dependency and static output inspection | PASS | No required paid services, runtime AI, database or server dependency. |
-| 35 | `npm run audit:mobile` (three runs per page) | FAIL | All category medians >=95, LCP <2.5s, CLS <0.1 required. Performance below target for jobs and JSON. See table and raw reports. |
+| 35 | `npm run audit:mobile` (three runs per page) | PASS (local medians) | Final medians: 99/99/100/99 performance, accessibility/best-practices/SEO 100 on each; all median LCP below 2.5 s and CLS 0. Individual outliers retained. |
 
 38/38 unit tests passed, 24/24 root browser cases, 3/3 nested browser cases and 5/5 supplemental browser cases passed (32 total). Release accessibility: 34/34 theme/viewport scans; no-JavaScript read-only boards and details; 2/2 Chromium installability diagnostics (37 cases total). Browser failure JSON arrays empty. Run supplementary checks with `CHROME_PATH=/path/to/chromium node tests/extended.mjs` and `node tests/release-accessibility.mjs` after root and fixture builds. Initial expanded scan exposed a genuine link styling issue; the no-JavaScript check needed whitespace-normalization of its assertion. Both were corrected and affected tests rerun.
 
-## Lighthouse mobile — baseline before final optimizations
+## Lighthouse mobile — final 12-run audit
 
-The final independent 12-run audit is in progress; baseline measurements are retained below.
+Lighthouse 12.8.2, Chromium 131.0.6778.0, navigation mode, simulated mobile throttling: 150 ms RTT, 1,638.4 kbps throughput, 4x CPU slowdown, 412x823 CSS px, DPR 1.75. Three independent runs per route, on the static root production build. Raw JSON: artifacts/release-final/{home,jobs,resources-prep,tools-json}-{1,2,3}.json; summary.json.
+
+| Page | Performance | Accessibility | Best practices | SEO | LCP ms | CLS | All 3 performance runs |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Home | 99 | 100 | 100 | 100 | 1646 | 0 | 38, 99, 99 |
+| Jobs | 99 | 100 | 100 | 100 | 1570 | 0 | 100, 99, 66 |
+| Resource /prep/ | 100 | 100 | 100 | 100 | 1440 | 0 | 97, 100, 100 |
+| JSON utility | 99 | 100 | 100 | 100 | 1603 | 0 | 64, 99, 99 |
+
+All four pages meet the requested **median** targets. The home (38), jobs (66) and JSON (64) outliers are real and retained. Their measured LCP values were 5,070, 2,639 and 2,823 ms respectively. Lighthouse environment benchmark indices varied substantially (12.5–1231.5); the outlier runs had indices 193, 183 and 12.5. This documents host variability rather than claiming consistently perfect performance or guaranteeing live performance.
+
+Changes after the baseline: publish initial job counts/empty state and verified-build snapshot listings in HTML with runtime Apply links still disabled until checked; avoid unnecessary card reordering/text mutations; distinguish prose links via underline; separate regex worker startup from execution. The jobs median CLS decreased from 0.0325 to 0. The final performance figures are measured, not estimated.
+
+## Lighthouse mobile — baseline before final optimizations
 
 Default Lighthouse simulated mobile throttling, navigation mode. Browser version above; three runs per page. Raw JSON: artifacts/release/{home,jobs,resources-prep,tools-json}-{1,2,3}.json; artifacts/release/summary.json. Medians:
 
@@ -67,7 +80,7 @@ artifacts/screens/{home,empty,resources,saved,resume,tools,fixture-board,fixture
 
 ## Next unfinished steps
 
-- Complete blocked coverage and performance target, then rerun affected tests and visual checks.
-- Repository-scoped GitHub access was restored on 27 December 2026. Full 83-file source checkpoint uploaded to feature/student-hub at ff02906a28e9ae55f3ec73b93d7d7b8c45435730; fixes uploaded to 35accdb6e15e993fad9e8a7176a3958785417100. Both remote trees matched their local source trees exactly. Verified main unchanged. Never merge or deploy without authorization.
+- All 35 local release gates executed and passed according to the required medians and local scope. The owner must separately authorize production publication before live-host checks.
+- Repository-scoped GitHub access was restored on 27 December 2026. Full 83-file source checkpoint uploaded to feature/student-hub at ff02906a28e9ae55f3ec73b93d7d7b8c45435730; fixes uploaded to 35accdb6e15e993fad9e8a7176a3958785417100. The expanded browser QA checkpoint was uploaded at 4a5583ab1456afb7aa0dcedb1d0d562c53428070. All three remote trees matched their local source trees exactly. Verified main unchanged. Never merge or deploy without authorization.
 - Verify candidate vacancies directly on authorized employer sites before changing pending entries to published jobs.
 - Supply assigned host URL, set SITE_URL, deploy only with owner authorization, and verify real host headers, canonical URLs, install/offline and external application destinations.
