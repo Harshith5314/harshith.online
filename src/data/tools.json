@@ -1,0 +1,44 @@
+[
+  {
+    "id": "chatgpt",
+    "title": "ChatGPT",
+    "description": "Explain code and practise interviews.",
+    "best": "Step-by-step debugging",
+    "limit": "Free text chat includes limited messages with uploads, image creation and deep research.",
+    "tier": "Freemium",
+    "url": "https://chatgpt.com/",
+    "pricing": "https://openai.com/chatgpt/pricing/",
+    "categories": ["Research", "Productivity", "Learning"],
+    "checked": "2026-12-27",
+    "alternatives": ["claude", "copilot"],
+    "features": ["Chat", "File analysis"]
+  },
+  {
+    "id": "claude",
+    "title": "Claude",
+    "description": "Summarise documents and review drafts.",
+    "best": "Writing feedback",
+    "limit": "Five-hour and weekly usage limits apply. The amount varies with task size.",
+    "tier": "Freemium",
+    "url": "https://claude.ai/",
+    "pricing": "https://www.anthropic.com/pricing",
+    "categories": ["Writing", "Coding", "Research"],
+    "checked": "2026-12-27",
+    "alternatives": ["chatgpt", "copilot"],
+    "features": ["Web search", "File creation"]
+  },
+  {
+    "id": "copilot",
+    "title": "GitHub Copilot",
+    "description": "Suggest code inside your editor.",
+    "best": "Completing small functions",
+    "limit": "Up to 2,000 completions each month on the free plan.",
+    "tier": "Freemium",
+    "url": "https://github.com/features/copilot",
+    "pricing": "https://github.com/features/copilot/plans",
+    "categories": ["Coding", "Agents"],
+    "checked": "2026-12-27",
+    "alternatives": ["chatgpt", "claude"],
+    "features": ["Code completion", "Editor chat"]
+  }
+]

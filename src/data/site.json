@@ -1,0 +1,13 @@
+{
+  "name": "Harshith.online",
+  "logo": "Harshith",
+  "suffix": ".online",
+  "owner": "Harshith Kaduluri",
+  "tagline": "Learn smarter. Find opportunities. Build your career.",
+  "description": "Verified jobs, free resources and practical tools for students and developers.",
+  "url": "http://localhost:4321",
+  "zone": "Asia/Kolkata",
+  "locale": "en-IN",
+  "reviewDays": 7,
+  "contact": null
+}

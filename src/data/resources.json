@@ -1,0 +1,92 @@
+[
+  {
+    "id": "muse",
+    "title": "Muse Daily-Use Guide",
+    "description": "Explore everyday AI workflows for studying and planning tasks.",
+    "category": "AI Tools",
+    "format": "PDF",
+    "keyword": "MUSE",
+    "url": null,
+    "level": "Beginner",
+    "tags": ["AI Tools"],
+    "updated": "2026-12-27"
+  },
+  {
+    "id": "openbot",
+    "title": "OpenBot Free Agents Guide",
+    "description": "Get started with agents for repetitive tasks and simple automations.",
+    "category": "AI Tools",
+    "format": "Doc",
+    "keyword": "OPENBOT",
+    "url": null,
+    "level": "Beginner",
+    "tags": ["AI Tools"],
+    "updated": "2026-12-27"
+  },
+  {
+    "id": "prep",
+    "title": "Placement prep checklist",
+    "description": "Review your projects, résumé and interview answers before applying.",
+    "category": "Placements",
+    "format": "Link",
+    "url": "learn/placement-prep",
+    "level": "Beginner",
+    "tags": ["Placements"],
+    "updated": "2026-12-27"
+  },
+  {
+    "id": "pairs",
+    "title": "Two pointers in Python",
+    "description": "Find a target pair in a sorted array with one pass.",
+    "category": "DSA",
+    "format": "Link",
+    "url": "learn/two-pointers",
+    "level": "Beginner",
+    "tags": ["DSA"],
+    "updated": "2026-12-27"
+  },
+  {
+    "id": "cache",
+    "title": "Cache hits and misses",
+    "description": "Trace a product request from browser to database.",
+    "category": "System Design",
+    "format": "Link",
+    "url": "learn/cache",
+    "level": "Beginner",
+    "tags": ["System Design"],
+    "updated": "2026-12-27"
+  },
+  {
+    "id": "python",
+    "title": "Python tutorial",
+    "description": "Practice control flow, functions and data structures with the official tutorial.",
+    "category": "Python",
+    "format": "Link",
+    "url": "https://docs.python.org/3/tutorial/",
+    "level": "Beginner",
+    "tags": ["Python"],
+    "updated": "2026-12-27"
+  },
+  {
+    "id": "resume",
+    "title": "Résumé review checklist",
+    "description": "Check each bullet for evidence and remove unsupported claims.",
+    "category": "Resume",
+    "format": "Link",
+    "url": "learn/placement-prep#resume",
+    "level": "Beginner",
+    "tags": ["Resume"],
+    "updated": "2026-12-27"
+  },
+  {
+    "id": "prompt",
+    "title": "Mock interview prompt",
+    "description": "Run a practice interview using your own project as the topic.",
+    "category": "Prompts",
+    "format": "Link",
+    "url": "learn/placement-prep#mock-interview",
+    "level": "Beginner",
+    "tags": ["Prompts"],
+    "updated": "2026-12-27"
+  }
+]
