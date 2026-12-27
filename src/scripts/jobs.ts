@@ -51,7 +51,9 @@ function render() {
     select(jobs, 'internships', new URLSearchParams(), now).length,
     select(jobs, 'today', new URLSearchParams(), now).length,
   ]
-  document.querySelectorAll('[data-stat]').forEach((e, i) => (e.textContent = String(stats[i])))
+  document.querySelectorAll('[data-stat]').forEach((e, i) => {
+    if (e.textContent !== String(stats[i])) e.textContent = String(stats[i])
+  })
   document.querySelectorAll<HTMLElement>('[data-job]').forEach((card) => {
     const j = map.get(card.dataset.job!)!,
       s = state(j, now)
@@ -72,15 +74,17 @@ function render() {
     const cards = Array.from(list.querySelectorAll<HTMLElement>('[data-job]'))
     const entries = select(jobs, kind, f, now).filter((j) => cards.some((c) => c.dataset.job === j.id))
     const shown = entries.slice(0, form ? limit : kind === 'latest' ? 6 : 3)
-    cards.forEach((c) => (c.hidden = true))
-    for (const j of shown) {
-      const c = cards.find((c) => c.dataset.job === j.id)!
-      c.hidden = false
-      list.append(c)
+    const shownIds = new Set(shown.map((j) => j.id))
+    const visible = cards.filter((c) => !c.hidden)
+    const needsOrder = visible.map((c) => c.dataset.job).join('|') !== shown.map((j) => j.id).join('|')
+    for (const c of cards) c.hidden = !shownIds.has(c.dataset.job!)
+    if (needsOrder) {
+      for (const j of shown) list.append(cards.find((c) => c.dataset.job === j.id)!)
     }
     board.querySelector<HTMLElement>('.empty')!.hidden = !!entries.length
     if (form) {
-      id('matches').textContent = entries.length + ' results'
+      const count = entries.length + ' results'
+      if (id('matches').textContent !== count) id('matches').textContent = count
       id('more').hidden = shown.length >= entries.length
       list.classList.toggle('gridview', read<string>('view', 'list') === 'grid')
       id('chips').replaceChildren()

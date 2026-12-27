@@ -171,16 +171,35 @@ if (k === 'resume-builder') {
         const w = (worker = new Worker(new URL('./regex.worker.ts', import.meta.url), {
           type: 'module',
         }))
-        const timer = setTimeout(() => {
+        // Start the execution deadline only after the worker has loaded.
+        // Slow devices get a separate, finite initialization timeout.
+        let timer = window.setTimeout(() => {
           w.terminate()
-          if (cycle === ticket) out.textContent = 'Pattern stopped after 1 second.'
-        }, 1000)
+          if (cycle === ticket) out.textContent = 'Regex worker could not start. Please retry.'
+        }, 10000)
         w.onmessage = (e) => {
           clearTimeout(timer)
-          w.terminate()
-          if (ticket === cycle) out.textContent = e.data
+          if (cycle !== ticket) {
+            w.terminate()
+            return
+          }
+          if (e.data?.ready === true) {
+            timer = window.setTimeout(() => {
+              w.terminate()
+              if (cycle === ticket) out.textContent = 'Pattern stopped after 1 second.'
+            }, 1000)
+            w.postMessage({ pattern: y, text: x })
+          } else {
+            w.terminate()
+            out.textContent = String(e.data)
+          }
         }
-        w.postMessage({ pattern: y, text: x })
+        w.onerror = (e) => {
+          e.preventDefault()
+          clearTimeout(timer)
+          w.terminate()
+          if (cycle === ticket) out.textContent = 'Regex worker failed. Please retry.'
+        }
       } else if (k === 'markdown') {
         const [{ marked }, { default: purify }] = await Promise.all([
           import('marked'),

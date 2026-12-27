@@ -42,7 +42,7 @@ function links(target: string, keys?: string[]) {
   if (!box.childElementCount) box.textContent = keys ? 'Nothing here yet.' : 'No results found.'
 }
 function refresh() {
-  el('total').textContent = String(saved.length)
+  if (el('total').textContent !== String(saved.length)) el('total').textContent = String(saved.length)
   all('[data-save]').forEach((b) =>
     b.setAttribute('aria-pressed', String(saved.includes(b.dataset.save!))),
   )

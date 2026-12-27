@@ -20,7 +20,7 @@ const schema =
         title: j.role,
         datePosted: j.postedOn,
         description: j.summary,
-        validThrough: new Date(active.end - 1).toISOString(),
+        validThrough: new Date(j.deadline.includes('T') ? active.end : active.end - 1).toISOString(),
         hiringOrganization: { '@type': 'Organization', name: j.company },
         jobLocation: j.locations.map((city) => ({
           '@type': 'Place',

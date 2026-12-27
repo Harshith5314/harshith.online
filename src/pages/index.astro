@@ -2,7 +2,9 @@
 import Layout from '../layouts/Layout.astro'
 import Board from '../components/Board.astro'
 import Cards from '../components/Cards.astro'
-import { guides, news, resources } from '../lib/catalog'
+import { guides, news, resources, jobs } from '../lib/catalog'
+import { state } from '../lib/time'
+import { select } from '../lib/filter'
 import { href } from '../lib/links'
 import c from '../data/site.json'
 import socials from '../data/socials.json'
@@ -16,6 +18,14 @@ import {
   GraduationCap,
   Instagram,
 } from 'lucide-astro'
+const now = Date.now(),
+  active = jobs.filter((j) => state(j, now).active)
+const stats = [
+  active.length,
+  new Set(active.map((j) => j.employerId)).size,
+  select(jobs, 'internships', new URLSearchParams(), now).length,
+  select(jobs, 'today', new URLSearchParams(), now).length,
+]
 const lines = c.tagline.split('. ')
 const quick = [
   ['Resume builder', 'Create a printable CV', 'tools/resume-builder', FileText],
@@ -34,7 +44,8 @@ const quick = [
       <div class="row">
         <a class="btn" href={href('jobs')}>Explore jobs <ArrowRight size={17} /></a><a
           class="outline"
-          href={href('resources')}><LibraryBig size={17} />Explore resources</a>
+          href={href('resources')}><LibraryBig size={17} />Explore resources</a
+        >
       </div>
     </div>
   </section>
@@ -65,9 +76,9 @@ const quick = [
   </section>
   <div class="stats">
     {
-      ['Active jobs', 'Employers', 'Internships', 'Added today'].map((n) => (
+      ['Active jobs', 'Employers', 'Internships', 'Added today'].map((n, i) => (
         <div>
-          <strong data-stat>0</strong> {n}
+          <strong data-stat>{stats[i]}</strong> {n}
         </div>
       ))
     }<div><strong>{resources.filter((r) => r.url).length}</strong> Resources</div>

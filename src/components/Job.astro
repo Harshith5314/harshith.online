@@ -8,8 +8,9 @@ interface Props {
   job: Job
   detail?: boolean
   saved?: boolean
+  initiallyVisible?: boolean
 }
-const { job: j, detail, saved } = Astro.props,
+const { job: j, detail, saved, initiallyVisible } = Astro.props,
   path = href('jobs/' + j.slug),
   url = encodeURIComponent(new URL(path, Astro.site).href)
 const pay =
@@ -21,7 +22,7 @@ const pay =
   class="job panel"
   data-job={j.id}
   data-saved-card={saved ? 'j:' + j.id : undefined}
-  hidden={!detail && !saved}
+  hidden={!detail && !saved && !initiallyVisible}
 >
   <div class="row">
     <span class="symbol"
@@ -34,7 +35,8 @@ const pay =
       }</span
     ><div>
       <strong>{j.company}</strong><small class="row"
-        ><BadgeCheck size={15} />Verified {j.verifiedOn}</small>
+        ><BadgeCheck size={15} />Verified {j.verifiedOn}</small
+      >
     </div><div class="push row">
       <button class="icon" aria-label="Share role" data-share={path}><Share2 size={18} /></button><Save
         id={'j:' + j.id}
@@ -56,7 +58,8 @@ const pay =
   <div class="tags">
     {[...j.opportunityTypes, ...j.requiredSkills.slice(0, 4)].map((v) => <span>{v}</span>)}<span
       data-fresh
-      hidden>New</span>
+      hidden>New</span
+    >
   </div>
   {
     pay && (
@@ -121,7 +124,8 @@ const pay =
       data-apply
       target="_blank"
       rel="noopener noreferrer"
-      aria-disabled="true">Apply <ArrowUpRight size={16} /></a>
+      aria-disabled="true">Apply <ArrowUpRight size={16} /></a
+    >
   </div>
   <noscript>Availability requires JavaScript. Confirm with the employer before applying.</noscript>
 </article>

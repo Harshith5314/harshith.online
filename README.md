@@ -33,11 +33,12 @@ npm run test:e2e
 node tests/fixture-build.mjs
 npm run test:e2e -- --fixture
 node tests/extended.mjs
+node tests/release-accessibility.mjs
 python tests/output.py
 npm run audit:mobile
 ```
 
-Browser artifacts are written to ignored `artifacts/`. The fixture build copies source into an isolated temporary directory, uses synthetic job data and a nested URL, and leaves dist untouched. Never deploy the fixture directory. The Lighthouse runner uses Chrome debugging port 9322 locally. Run it on an idle machine. Move previous artifacts/audit aside before measuring a new release.
+Browser artifacts are written to ignored `artifacts/`. The release accessibility run checks WCAG 2.0/2.1 AA at a 640 CSS-pixel layout viewport with DPR 2 (equivalent to a 1280-pixel desktop at 200% zoom), as well as Chromium installability in both root and nested builds. The fixture build copies source into an isolated temporary directory, uses synthetic job data and a nested URL, and leaves dist untouched. Never deploy the fixture directory. The Lighthouse runner uses Chrome debugging port 9322 locally. Run it on an idle machine. Move previous artifacts/audit aside before measuring a new release.
 
 ## Map
 

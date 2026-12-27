@@ -66,6 +66,6 @@ artifacts/screens/{home,empty,resources,saved,resume,tools,fixture-board,fixture
 ## Next unfinished steps
 
 - Complete blocked coverage and performance target, then rerun affected tests and visual checks.
-- GitHub connector returns 403 for writes and has no installation for this repository. Feature branch currently contains initial ignore and data files only; full source is locally committed. Grant repository-scoped connector access or push from an authenticated Git checkout. Never merge or deploy without authorization.
+- Repository-scoped GitHub access was restored on 27 December 2026. Full 83-file source checkpoint uploaded to feature/student-hub at ff02906a28e9ae55f3ec73b93d7d7b8c45435730; remote tree ecd282a3718a247d119e3e5c3bd94c776b81cf38 matched the tested local source tree exactly. Verified main unchanged. Never merge or deploy without authorization.
 - Verify candidate vacancies directly on authorized employer sites before changing pending entries to published jobs.
 - Supply assigned host URL, set SITE_URL, deploy only with owner authorization, and verify real host headers, canonical URLs, install/offline and external application destinations.

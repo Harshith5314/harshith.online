@@ -224,13 +224,31 @@ try {
         await page.waitForFunction(
           (v) => document.querySelector('#output').textContent.includes(v),
           expected,
-          { timeout: 7000 },
+          { timeout: 20000 },
         )
         await click('#reset')
         assert.equal(await page.locator('#output').textContent(), '')
         await click('#run')
         assert.match(await page.locator('#output').textContent(), /Check input/)
       })
+    await test('regex execution timeout and retry', async () => {
+      await go('tools/regex/')
+      await page.fill('#a', 'a'.repeat(34) + '!')
+      await page.fill('#b', '(a+)+$')
+      await click('#run')
+      await page.waitForFunction(
+        () => document.querySelector('#output').textContent.includes('Pattern stopped'),
+        null,
+        { timeout: 20000 },
+      )
+      await click('#example')
+      await click('#run')
+      await page.waitForFunction(
+        () => document.querySelector('#output').textContent.includes('123'),
+        null,
+        { timeout: 20000 },
+      )
+    })
     await test('404 and keyboard zoom', async () => {
       const r = await page.goto(server.url + 'missing/')
       assert.equal(r.status(), 404)

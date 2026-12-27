@@ -11,3 +11,5 @@ self.onmessage = ({ data }) => {
     self.postMessage('Invalid expression')
   }
 }
+
+self.postMessage({ ready: true })

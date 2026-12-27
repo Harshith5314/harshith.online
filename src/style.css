@@ -572,6 +572,10 @@ dialog a.row {
   max-width: 760px;
   line-height: 1.75;
 }
+.prose a {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
 .prose li {
   margin: 9px 0 9px 20px;
   list-style: disc;

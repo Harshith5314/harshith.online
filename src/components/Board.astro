@@ -1,6 +1,7 @@
 ---
 import { jobs, jobPath, boards } from '../lib/catalog'
 import { href } from '../lib/links'
+import { select } from '../lib/filter'
 import Job from './Job.astro'
 import { SlidersHorizontal, LayoutGrid, ArrowRight } from 'lucide-astro'
 interface Props {
@@ -9,6 +10,12 @@ interface Props {
 }
 const { kind, exclude } = Astro.props
 const full = kind in boards
+// Publish useful, build-time content even if scripts are unavailable.
+// Apply links remain disabled until the browser checks the current time.
+const candidates = jobs.filter((j) => j.id !== exclude)
+const selected = select(candidates, kind, new URLSearchParams(), Date.now())
+const initial = new Set(selected.slice(0, full ? 12 : kind === 'latest' ? 6 : 3).map((j) => j.id))
+const ordered = [...selected, ...candidates.filter((j) => !selected.some((s) => s.id === j.id))]
 const unique = (values: (string | null)[]) => [...new Set(values.filter(Boolean))].sort()
 const facets = {
   batch: Array.from({ length: 9 }, (_, i) => String(2022 + i)),
@@ -55,7 +62,15 @@ const facets = {
                 <SlidersHorizontal size={17} /> Filters
               </button>
               <select aria-label="Sort" name="sort">
-                {Object.entries({new:'Newest',old:'Oldest',end:'Nearest deadline',pay:'Highest salary',company:'Company'}).map(([value,label])=><option value={value}>{label}</option>)}
+                {Object.entries({
+                  new: 'Newest',
+                  old: 'Oldest',
+                  end: 'Nearest deadline',
+                  pay: 'Highest salary',
+                  company: 'Company',
+                }).map(([value, label]) => (
+                  <option value={value}>{label}</option>
+                ))}
               </select>
               <button type="button" id="view" aria-label="Toggle grid view" class="icon">
                 <LayoutGrid />
@@ -129,7 +144,9 @@ const facets = {
             <div class="tags" id="chips" />
             <div class="row">
               <>
-                <strong id="matches" aria-live="polite" />
+                <strong id="matches" aria-live="polite">
+                  {selected.length} results
+                </strong>
                 <button type="reset" class="push">
                   Clear all
                 </button>
@@ -155,8 +172,10 @@ const facets = {
       </div>
     )
   }
-  <div class="results">{jobs.filter((j) => j.id !== exclude).map((job) => <Job job={job} />)}</div>
-  <div class="empty panel" hidden>
+  <div class="results">
+    {ordered.map((job) => <Job job={job} initiallyVisible={initial.has(job.id)} />)}
+  </div>
+  <div class="empty panel" hidden={selected.length > 0}>
     <strong
       >{
         kind === 'latest'
