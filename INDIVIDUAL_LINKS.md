@@ -4,7 +4,7 @@ The public homepage is informational. Only individual job detail pages are emitt
 
 This is unlisted access, not authentication. A shared link can be forwarded or guessed. Crawlers may ignore indexing directives. The public GitHub repository retains published job data and previous branch history. Actual access control would require a separate authenticated architecture and a non-public data store.
 
-Duplicate prevention remains in place. The previously discussed 2-hour batch publishing and free-tier hard stop are separate pending changes; the existing bot can still commit a job immediately. The bot is disabled and production is unchanged. Do not merge or activate until the owner authorizes deployment and the remaining cost safeguards are addressed.
+Duplicate prevention remains in place. Hourly batch publishing and the free-tier hard stop (14 automated builds per day) are pending changes. The website-only release is authorized; the workflow has a hard release lock until the cost safeguards are implemented and tested. Do not activate the bot until then.
 
 ## Verification
 

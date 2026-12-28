@@ -2,7 +2,7 @@
 
 The static site publishes individual job links only. A separate, event-based GitHub Actions workflow reads an owner-only Telegram bot, resolves a public job lead, verifies an official employer posting and application form, creates a structured draft, and publishes only after owner approval. No paid model, server, database, or WhatsApp account scraping is needed.
 
-**Activation is intentionally disabled until you explicitly authorize release and configure it.** This implementation is tested locally with isolated fixtures, not a real bot or a real Cloudflare deployment.
+**Activation is locked in the workflow until hourly batching and quota safeguards are implemented and tested, even if the repository variable is set. The website can be deployed independently.** This implementation is tested locally with isolated fixtures, not a real bot or a real Cloudflare deployment.
 
 ## How the flow works
 
