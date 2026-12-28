@@ -1,0 +1,463 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import type { Job, Employers } from '../../src/lib/schema.ts'
+import { validate } from '../../src/lib/schema.ts'
+import { day, state } from '../../src/lib/time.ts'
+import { Hold, Closed, type Reader } from './network.ts'
+import {
+  discover,
+  extractOfficial,
+  extractUrls,
+  validPrefix,
+  validateRegistry,
+  officialUrl,
+} from './extract.ts'
+
+export interface Data {
+  jobs: Job[]
+  employers: Employers
+  pending: Record<string, unknown>[]
+}
+export interface Store {
+  load(): Data
+  save(next: Data, reason: string): Promise<void>
+}
+type Keyboard = { text: string; callback_data: string }[][]
+export interface BotMessage {
+  message_id: number
+  date: number
+  text?: string
+  caption?: string
+  chat: { id: number; type: string }
+  from?: { id: number; is_bot?: boolean }
+  entities?: Entity[]
+  caption_entities?: Entity[]
+}
+type Entity = { type: string; url?: string }
+export interface Update {
+  update_id: number
+  message?: BotMessage
+  callback_query?: { id: string; from: { id: number }; message?: BotMessage; data?: string }
+}
+export interface Telegram {
+  send(text: string, keyboard?: Keyboard): Promise<void>
+  answer(id: string, text?: string): Promise<void>
+  clear(messageId: number): Promise<void>
+  updates(offset?: number, limit?: number): Promise<Update[]>
+  botId(): Promise<number>
+}
+export function createTelegram(token: string, owner: string): Telegram {
+  if (!/^\d{5,}:[A-Za-z0-9_-]{20,}$/.test(token) || !/^\d{1,20}$/.test(owner))
+    throw new Hold('invalid-bot-configuration')
+  async function call(method: string, args: Record<string, unknown> = {}): Promise<unknown> {
+    let res: Response
+    try {
+      res = await fetch('https://api.telegram.org/bot' + token + '/' + method, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(args),
+        redirect: 'error',
+        signal: AbortSignal.timeout(20000),
+      })
+    } catch {
+      throw new Hold('telegram-unavailable')
+    }
+    let result
+    try {
+      result = await res.json()
+    } catch {
+      throw new Hold('telegram-unavailable')
+    }
+    if (!res.ok || !result.ok) throw new Hold('telegram-api-rejected-request')
+    return result.result
+  }
+  return {
+    async send(text, keyboard) {
+      if (text.length > 3900) throw new Hold('preview-too-long')
+      await call('sendMessage', {
+        chat_id: owner,
+        text,
+        link_preview_options: { is_disabled: true },
+        ...(keyboard ? { reply_markup: { inline_keyboard: keyboard } } : {}),
+      })
+    },
+    async answer(id, text) {
+      try {
+        await call('answerCallbackQuery', { callback_query_id: id, text })
+      } catch {
+        /* Old callbacks may no longer be answerable. */
+      }
+    },
+    async clear(messageId) {
+      await call('editMessageReplyMarkup', {
+        chat_id: owner,
+        message_id: messageId,
+        reply_markup: { inline_keyboard: [] },
+      })
+    },
+    async updates(offset, limit = 20) {
+      return (await call('getUpdates', {
+        timeout: 0,
+        limit,
+        allowed_updates: ['message', 'callback_query'],
+        ...(offset === undefined ? {} : { offset }),
+      })) as Update[]
+    },
+    async botId() {
+      return ((await call('getMe')) as { id: number }).id
+    },
+  }
+}
+const stable = (j: Job) => {
+  const { addedOn, verifiedOn, ...rest } = j
+  return JSON.stringify(rest)
+}
+export function signature(j: Job, secret: string) {
+  return createHmac('sha256', secret)
+    .update('job-preview-v1\0' + stable(j))
+    .digest('base64url')
+}
+function equalSig(a: string, b: string) {
+  return a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+}
+const details = (list: unknown[]) => (list.length ? list.join(', ') : 'Not disclosed')
+export function makePreview(j: Job, secret: string) {
+  const sig = signature(j, secret)
+  const preview = [
+    'REVIEW JOB — not yet published',
+    j.role + ' | ' + j.company,
+    'Requisition: ' + (j.reqId || 'Not disclosed'),
+    'Location: ' + details(j.locations),
+    'Employment: ' + (j.employmentType || 'Not disclosed') + ' | ' + details(j.opportunityTypes),
+    'Work mode: ' + (j.workMode || 'Not disclosed'),
+    'Experience: ' +
+      details(j.experienceLevels) +
+      (j.experienceMin !== null
+        ? ' (' + j.experienceMin + (j.experienceMax !== null ? '–' + j.experienceMax : '+') + ' years)'
+        : ''),
+    'Batches: ' + details(j.eligibleBatches),
+    'Qualifications: ' + details(j.qualifications),
+    'Required skills: ' + details(j.requiredSkills),
+    'Preferred skills: ' + details(j.preferredSkills),
+    'Salary: ' +
+      (j.salaryMin !== null || j.salaryMax !== null
+        ? [j.currency, j.salaryMin, j.salaryMax, j.compensationPeriod]
+            .filter((x) => x !== null)
+            .join(' ')
+        : 'Not disclosed'),
+    'Posted: ' + (j.postedOn || 'Not disclosed'),
+    'Deadline: ' + j.deadline + ' (' + (j.deadlineTimezone || 'Asia/Kolkata') + ')',
+    'Summary: ' + j.summary,
+    'Source: ' + j.sourceUrl,
+    'Apply: ' + j.applyUrl,
+    'Approval rechecks the employer and publishes only if these facts still match. Preview expires after 24 hours.',
+  ].join('\n')
+  if (preview.length > 3900) throw new Hold('preview-too-long')
+  return {
+    text: preview,
+    keyboard: [
+      [
+        { text: 'Approve & publish', callback_data: 'a:' + sig },
+        { text: 'Reject', callback_data: 'r:' + sig },
+      ],
+      [{ text: 'Recheck / refresh', callback_data: 'e:' + sig }],
+    ],
+  }
+}
+const matchJob = (a: Job, b: Job) =>
+  a.id === b.id ||
+  a.slug === b.slug ||
+  a.applyUrl === b.applyUrl ||
+  (a.employerId === b.employerId && !!a.reqId && a.reqId.toLowerCase() === b.reqId?.toLowerCase())
+function promote(data: Data, j: Job): Data {
+  if (data.jobs.some((x) => matchJob(x, j))) throw new Hold('duplicate-job')
+  const jobs = [...data.jobs, j]
+  validate(jobs, data.employers)
+  return {
+    ...data,
+    jobs,
+    pending: data.pending.filter(
+      (p) =>
+        !(
+          p.id === j.id ||
+          p.applyUrl === j.applyUrl ||
+          (String(p.company).toLowerCase() === j.company.toLowerCase() &&
+            p.reqId &&
+            String(p.reqId).toLowerCase() === j.reqId?.toLowerCase())
+        ),
+    ),
+  }
+}
+const HELP = [
+  'Harshith Jobs — private owner intake',
+  'Share or paste a public job URL or WhatsApp message (no private personal details). A preview is sent only if the source can be verified.',
+  '/trust employer-id | Exact Company Name | https://official-company-careers/tenant/ — first manually confirm that the employer owns this website or ATS tenant. This saves a trusted prefix, not a job.',
+  '/employers — show trusted companies',
+  '/close job-id — close a listing after confirming it is no longer open',
+  '/help — show commands',
+  'Missing deadlines, ambiguous links, pages requiring login/challenges and untrusted employers are held, not published.',
+].join('\n\n')
+function userMessage(code: string) {
+  const map: Record<string, string> = {
+    'unapproved-employer':
+      'This employer is not trusted. Verify its company careers website or ATS tenant, then use /trust and resubmit the lead.',
+    'unapproved-employer-or-intermediary':
+      'This may be a job page, but its company/tenant has not been approved. Verify the employer before adding a prefix.',
+    'conflicting-deadlines': 'The official page lists conflicting closing dates. Review manually.',
+    'missing-explicit-deadline':
+      'No explicit closing date was found. The current website policy requires a confirmed deadline.',
+    'duplicate-job': 'This job is already listed (or archived); it was not duplicated.',
+    'official-posting-closed': 'The official posting is closed or expired.',
+    'unconfirmed-application-form': 'Could not confirm an open, job-specific application form.',
+    'access-challenge':
+      'The page presented an access challenge. Review it manually; the bot will not bypass it.',
+    'missing-role-id-or-india-location':
+      'Missing a reliable title, requisition ID or verified India location.',
+    'ambiguous-or-missing-jobposting': 'No unambiguous structured JobPosting was found.',
+    'no-official-application-link-found':
+      'No official application link was identified. Share the official job URL directly.',
+    'invalid-employer-prefix': 'Use a reviewed HTTPS prefix ending in /, without parameters.',
+    'tenant-prefix-required':
+      'Use the employer-specific ATS tenant prefix; never a shared platform root.',
+    'overlapping-employer-prefix': 'That prefix already overlaps an existing employer.',
+    'publish-gate-failed':
+      'Validation or build failed. Nothing was pushed. Review the Actions run and retry.',
+    'publish-conflict':
+      'The repository changed or rejected the push. No success was reported; retry after checking GitHub.',
+  }
+  return map[code] || 'Held for manual review: ' + code + '.'
+}
+export function createProcessor(opts: {
+  telegram: Telegram
+  owner: string
+  botId: number
+  signingSecret: string
+  store: Store
+  reader: Reader
+  clock?: () => number
+}) {
+  const { telegram, owner, botId, signingSecret, store, reader } = opts,
+    now = opts.clock || Date.now
+  const rejected = new Set<number>()
+  const privateOwner = (m: BotMessage) => m.chat?.type === 'private' && String(m.chat.id) === owner
+  async function preview(j: Job) {
+    if (store.load().jobs.some((x) => matchJob(x, j))) {
+      await telegram.send(userMessage('duplicate-job'))
+      return
+    }
+    const p = makePreview(j, signingSecret)
+    await telegram.send(p.text, p.keyboard)
+  }
+  async function message(m: BotMessage) {
+    if (!privateOwner(m) || String(m.from?.id) !== owner || m.from?.is_bot) return
+    const text = (m.text || m.caption || '').slice(0, 10000).trim()
+    if (/^\/(start|help)(?:@\w+)?(?:\s|$)/i.test(text)) {
+      await telegram.send(HELP)
+      return
+    }
+    if (/^\/employers\s*$/i.test(text)) {
+      const list = Object.entries(store.load().employers)
+      await telegram.send(
+        list.length
+          ? list
+              .slice(0, 25)
+              .map(([id, o]) => id + ' | ' + o.company + ' | ' + o.prefix)
+              .join('\n')
+              .slice(0, 3800)
+          : 'No trusted employers yet. Use /trust after reviewing the official site.',
+      )
+      return
+    }
+    if (/^\/trust\s+/i.test(text)) {
+      const [id, name, prefix, ...extra] = text
+        .replace(/^\/trust\s+/i, '')
+        .split('|')
+        .map((x) => x.trim())
+      if (!id || !name || !prefix || extra.length || !/^[-a-z0-9]{1,60}$/.test(id) || name.length > 100)
+        throw new Hold('invalid-employer-prefix')
+      const approved = validPrefix(prefix)
+      const data = store.load()
+      if (Object.hasOwn(data.employers, id)) throw new Hold('employer-id-already-exists')
+      const employers = { ...data.employers, [id]: { company: name, prefix: approved } }
+      validateRegistry(employers)
+      await store.save({ ...data, employers }, 'Approve verified employer tenant')
+      await telegram.send(
+        'Trusted employer saved: ' + name + '\nResubmit the original job link. No job was published.',
+      )
+      return
+    }
+    if (/^\/close\s+/i.test(text)) {
+      const id = text.replace(/^\/close\s+/i, '').trim(),
+        data = store.load()
+      if (!data.jobs.some((j) => j.id === id)) throw new Hold('unknown-job-id')
+      if (data.jobs.find((j) => j.id === id)?.status === 'closed') {
+        await telegram.send('Already closed.')
+        return
+      }
+      await store.save(
+        { ...data, jobs: data.jobs.map((j) => (j.id === id ? { ...j, status: 'closed' } : j)) },
+        'Close owner-confirmed job',
+      )
+      await telegram.send('Listing closed and pushed: ' + id)
+      return
+    }
+    if (text.startsWith('/')) {
+      await telegram.send(HELP)
+      return
+    }
+    const urls = extractUrls(
+      text,
+      [...(m.entities || []), ...(m.caption_entities || [])]
+        .filter((e) => e.type === 'text_link' && e.url)
+        .map((e) => e.url!),
+    )
+    if (!urls.length) {
+      await telegram.send(
+        'Share a public HTTPS job link. Screenshots and private links are not processed.',
+      )
+      return
+    }
+    const out = await discover(urls, store.load().employers, reader, now())
+    for (const j of out.jobs) await preview(j)
+    if (out.held.length || !out.jobs.length) {
+      const held = out.held.map(
+        (h) =>
+          userMessage(h.reason) +
+          (h.candidate ? '\nCandidate (not yet verified): ' + h.candidate : '') +
+          (h.company ? '\nClaimed employer: ' + h.company : '') +
+          (h.suggestedPrefix
+            ? '\nPossible ATS tenant (manually confirm before /trust): ' + h.suggestedPrefix
+            : ''),
+      )
+      await telegram.send(
+        held.join('\n\n').slice(0, 3800) || userMessage('no-official-application-link-found'),
+      )
+    }
+  }
+  async function callback(c: NonNullable<Update['callback_query']>) {
+    const m = c.message
+    if (
+      String(c.from?.id) !== owner ||
+      !m ||
+      !privateOwner(m) ||
+      m.from?.id !== botId ||
+      !m.text?.startsWith('REVIEW JOB — not yet published\n')
+    )
+      return
+    const match = c.data?.match(/^([are]):([A-Za-z0-9_-]{43})$/)
+    if (!match) return
+    await telegram.answer(c.id, 'Checking preview…')
+    if (rejected.has(m.message_id)) return
+    if (now() - m.date * 1000 > 86400000 || m.date * 1000 > now() + 60000) {
+      await telegram.send('Preview expired. Share the original link again.')
+      await telegram.clear(m.message_id).catch(() => {})
+      return
+    }
+    if (match[1] === 'r') {
+      rejected.add(m.message_id)
+      await telegram.clear(m.message_id).catch(() => {})
+      await telegram.send('Rejected. Nothing was published.')
+      return
+    }
+    const source = m.text.match(/^Source: (https:\/\/[^\s]+)$/m)?.[1]
+    if (!source) throw new Hold('invalid-preview')
+    // No stored raw lead or user message; always fetch the official source again.
+    const j = await extractOfficial(officialUrl(source).href, store.load().employers, reader, now())
+    if (match[1] === 'e' || !equalSig(match[2], signature(j, signingSecret))) {
+      await telegram.clear(m.message_id).catch(() => {})
+      await telegram.send(
+        'Fresh preview required. Review the current verified details before publishing.',
+      )
+      await preview(j)
+      return
+    }
+    const data = store.load()
+    if (data.jobs.some((x) => matchJob(x, j))) {
+      await telegram.clear(m.message_id).catch(() => {})
+      await telegram.send(userMessage('duplicate-job'))
+      return
+    }
+    await store.save(promote(data, j), 'Publish approved job ' + j.id)
+    await telegram.clear(m.message_id).catch(() => {})
+    await telegram.send(
+      'Approved job committed and pushed: ' +
+        j.role +
+        ' | ' +
+        j.company +
+        '\nJob ID: ' +
+        j.id +
+        '\nCloudflare Pages will rebuild if Git integration is enabled. Deployment is not confirmed by this message.',
+    )
+  }
+  return async (u: Update) => {
+    try {
+      if (u.message) await message(u.message)
+      else if (u.callback_query) await callback(u.callback_query)
+    } catch (e) {
+      // Retry infrastructure failures without acknowledging the update. No raw text, URL, token or error stack in logs.
+      if (
+        e instanceof Hold &&
+        ['publish-conflict', 'telegram-api-rejected-request', 'telegram-unavailable'].includes(e.code)
+      )
+        throw e
+      await telegram.send(userMessage(e instanceof Hold ? e.code : 'extraction-or-validation-failed'))
+    }
+  }
+}
+// Confirm each update only after processing. Failed pushes/messages are safe to retry via duplicate detection.
+export async function poll(telegram: Telegram, process: (update: Update) => Promise<void>) {
+  const updates = await telegram.updates(undefined, 20)
+  for (const u of [...updates].sort((a, b) => a.update_id - b.update_id)) {
+    if (!Number.isSafeInteger(u.update_id) || u.update_id < 0) continue
+    await process(u)
+    await telegram.updates(u.update_id + 1, 1)
+  }
+}
+export async function recheck(
+  store: Store,
+  reader: Reader,
+  telegram: Telegram,
+  now = Date.now(),
+  max = 20,
+) {
+  const data = store.load(),
+    jobs = data.jobs.map((j) => ({ ...j }))
+  const notes: string[] = []
+  let changed = false
+  for (const j of jobs) {
+    if (j.status === 'live' && !state(j, now).active && Date.parse(j.addedOn) <= now) {
+      j.status = 'closed'
+      changed = true
+      notes.push(j.id + ' deadline expired')
+    }
+  }
+  const due = jobs
+    .filter((j) => j.status === 'live' && j.verifiedOn < day(now))
+    .sort((a, b) => a.verifiedOn.localeCompare(b.verifiedOn))
+  for (const j of due.slice(0, max)) {
+    try {
+      const current = await extractOfficial(j.sourceUrl || j.applyUrl, data.employers, reader, now)
+      if (stable(current) === stable(j)) {
+        j.verifiedOn = day(now)
+        changed = true
+      } else notes.push(j.id + ' changed; review manually')
+    } catch (e) {
+      if (e instanceof Closed) {
+        j.status = 'closed'
+        changed = true
+        notes.push(j.id + ' officially closed')
+      } else
+        notes.push(j.id + ' needs manual review (' + (e instanceof Hold ? e.code : 'check-failed') + ')')
+    }
+  }
+  if (changed) await store.save({ ...data, jobs }, 'Refresh verified openings and close expired jobs')
+  if (notes.length || due.length > max)
+    await telegram.send(
+      (
+        'Daily job check:\n' +
+        notes.join('\n') +
+        (due.length > max
+          ? '\n' + (due.length - max) + ' additional openings remain for later review.'
+          : '')
+      ).slice(0, 3800),
+    )
+}

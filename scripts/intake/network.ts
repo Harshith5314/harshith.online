@@ -1,0 +1,210 @@
+import { lookup } from 'node:dns/promises'
+import { request } from 'node:https'
+import { isIP } from 'node:net'
+
+export class Hold extends Error {
+  readonly code: string
+  constructor(code: string) {
+    super(code)
+    this.code = code
+  }
+}
+export class Closed extends Hold {
+  constructor() {
+    super('official-posting-closed')
+  }
+}
+export interface Page {
+  url: string
+  status: number
+  body: string
+  contentType: string
+}
+export type Reader = (url: string) => Promise<Page>
+
+export function publicV4(ip: string) {
+  if (isIP(ip) !== 4) return false
+  const [a, b, c] = ip.split('.').map(Number)
+  return !(
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && (b === 168 || (b === 0 && (c === 0 || c === 2)) || (b === 88 && c === 99))) ||
+    (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+    (a === 203 && b === 0 && c === 113)
+  )
+}
+export function safeUrl(value: string) {
+  if (value.length > 1600 || /[\\\u0000-\u0020\u007f]/.test(value)) throw new Hold('unsafe-url')
+  let u: URL
+  try {
+    u = new URL(value)
+  } catch {
+    throw new Hold('invalid-url')
+  }
+  const host = u.hostname.toLowerCase()
+  if (
+    u.protocol !== 'https:' ||
+    u.username ||
+    u.password ||
+    u.port ||
+    isIP(host.replace(/^\[|\]$/g, '')) ||
+    !host.includes('.') ||
+    host.endsWith('.') ||
+    /(?:^|\.)(?:localhost|local|internal|lan|home|test|invalid|onion)$/.test(host) ||
+    /%2f|%5c|%25/i.test(u.pathname)
+  )
+    throw new Hold('unsafe-url')
+  for (const k of [...u.searchParams.keys()]) {
+    if (/^(?:utm_.*|source|ref|referrer|fbclid|gclid|trk|trackingId)$/i.test(k)) u.searchParams.delete(k)
+    else if (
+      /^(?:access[_-]?token|token|auth|authorization|api[_-]?key|secret|password|session(?:id)?|signature|email|phone|code)$/i.test(
+        k,
+      )
+    )
+      throw new Hold('private-or-sensitive-url')
+  }
+  u.hash = ''
+  return u
+}
+
+const agent = 'HarshithJobsBot/1.0 (public-job-verification)'
+const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+async function raw(u: URL, limit: number): Promise<Page & { location?: string }> {
+  const addresses = await Promise.race([
+    lookup(u.hostname, { family: 4, all: true }),
+    nap(8000).then(() => {
+      throw new Hold('dns-timeout')
+    }),
+  ]).catch(() => {
+    throw new Hold('dns-unavailable')
+  })
+  if (!addresses.length || addresses.some((x) => !publicV4(x.address))) throw new Hold('non-public-dns')
+  const address = addresses[0].address
+  return new Promise((resolve, reject) => {
+    const req = request(
+      u,
+      {
+        method: 'GET',
+        family: 4,
+        agent: false,
+        servername: u.hostname,
+        lookup: (_host, _options, cb) => cb(null, address, 4),
+        headers: {
+          'User-Agent': agent,
+          Accept: 'text/html,application/json,text/plain;q=0.9',
+          'Accept-Encoding': 'identity',
+        },
+      },
+      (res) => {
+        let size = 0
+        const chunks: Buffer[] = []
+        if (res.headers['content-encoding'] && res.headers['content-encoding'] !== 'identity') {
+          res.destroy()
+          reject(new Hold('unsupported-encoding'))
+          return
+        }
+        res.on('data', (part: Buffer) => {
+          size += part.length
+          if (size > limit) {
+            res.destroy()
+            reject(new Hold('response-too-large'))
+            return
+          }
+          chunks.push(part)
+        })
+        res.on('error', () => reject(new Hold('response-failed')))
+        res.on('end', () =>
+          resolve({
+            url: u.href,
+            status: res.statusCode || 0,
+            body: Buffer.concat(chunks).toString('utf8'),
+            contentType: String(res.headers['content-type'] || ''),
+            location: res.headers.location,
+          }),
+        )
+      },
+    )
+    const timer = setTimeout(() => req.destroy(new Error('timeout')), 12000)
+    req.on('close', () => clearTimeout(timer))
+    req.on('error', () => reject(new Hold('network-or-tls-failed')))
+    req.end()
+  })
+}
+
+// Conservative robots.txt handling: most-specific matching agent and longest path.
+export function robotsAllows(text: string, path: string) {
+  const groups: { agents: string[]; rules: { allow: boolean; pattern: string }[] }[] = []
+  let group: (typeof groups)[number] | undefined
+  for (const row of text.split(/\r?\n/)) {
+    const line = row.replace(/#.*$/, '').trim()
+    if (!line) continue
+    const i = line.indexOf(':')
+    if (i < 0) continue
+    const key = line.slice(0, i).trim().toLowerCase(),
+      val = line.slice(i + 1).trim()
+    if (key === 'user-agent') {
+      if (!group || group.rules.length) {
+        group = { agents: [], rules: [] }
+        groups.push(group)
+      }
+      group.agents.push(val.toLowerCase())
+    } else if (group && (key === 'allow' || key === 'disallow') && val)
+      group.rules.push({ allow: key === 'allow', pattern: val })
+  }
+  const specific = groups.filter((g) =>
+    g.agents.some((x) => x !== '*' && x && 'harshithjobsbot'.includes(x)),
+  )
+  const applicable = specific.length ? specific : groups.filter((g) => g.agents.includes('*'))
+  const rules = applicable
+    .flatMap((x) => x.rules)
+    .filter(({ pattern }) => {
+      const anchored = pattern.endsWith('$')
+      const body = anchored ? pattern.slice(0, -1) : pattern
+      const re = body
+        .split('*')
+        .map((s) => s.replace(/[.*+?^$${}()|[\]\\]/g, '\\$&'))
+        .join('.*')
+      return new RegExp('^' + re + (anchored ? '$' : '')).test(path)
+    })
+    .sort((a, b) => b.pattern.length - a.pattern.length || Number(b.allow) - Number(a.allow))
+  return rules[0]?.allow ?? true
+}
+export function createReader(): Reader {
+  const robots = new Map<string, string>()
+  let count = 0
+  async function read(value: string): Promise<Page> {
+    let u = safeUrl(value)
+    for (let i = 0; i <= 4; i++) {
+      if (++count > 150) throw new Hold('request-budget-exceeded')
+      if (!robots.has(u.origin)) {
+        const r = await raw(new URL('/robots.txt', u.origin), 128000)
+        if (r.status === 404 || r.status === 410) robots.set(u.origin, '')
+        else if (r.status === 200 && !/<html|captcha|access denied/i.test(r.body.slice(0, 400)))
+          robots.set(u.origin, r.body)
+        else throw new Hold('robots-unavailable')
+      }
+      if (!robotsAllows(robots.get(u.origin)!, u.pathname + u.search))
+        throw new Hold('robots-disallowed')
+      await nap(300)
+      const r = await raw(u, 1500000)
+      if ([301, 302, 303, 307, 308].includes(r.status) && r.location) {
+        u = safeUrl(new URL(r.location, u).href)
+        continue
+      }
+      if (r.status === 404 || r.status === 410) return r
+      if (r.status !== 200) throw new Hold('source-unavailable')
+      if (
+        !/text\/html|application\/(?:ld\+)?json|text\/plain|application\/xhtml\+xml/i.test(r.contentType)
+      )
+        throw new Hold('unsupported-content')
+      return r
+    }
+    throw new Hold('too-many-redirects')
+  }
+  return read
+}

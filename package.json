@@ -11,7 +11,8 @@
     "test": "node --test tests/*.test.mjs",
     "preview": "astro preview",
     "test:e2e": "node tests/e2e.mjs",
-    "audit:mobile": "node tests/audit.mjs"
+    "audit:mobile": "node tests/audit.mjs",
+    "jobs:bot": "node scripts/intake/main.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "4.1.17",
@@ -20,6 +21,7 @@
     "dompurify": "3.3.1",
     "lucide-astro": "0.468.0",
     "marked": "15.0.12",
+    "parse5": "8.1.1",
     "pdfjs-dist": "4.10.38",
     "qrcode": "1.5.4",
     "tailwindcss": "4.1.17",

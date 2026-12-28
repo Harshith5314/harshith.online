@@ -42,3 +42,7 @@ Artifacts are ignored. Synthetic fixture jobs in `artifacts/fixture` must never 
 ## Content operations
 
 Edit `src/data/jobs.json` only after checking the official hiring page. See [content guide](CONTENT_GUIDE.md), [deployment](DEPLOYMENT.md), [contributing](CONTRIBUTING.md) and [QA](QA_REPORT.md). Unverified leads stay in pending-jobs.json. The release may legitimately have no active open jobs until sources are verified.
+
+## Job intake automation
+
+An optional owner-only Telegram and GitHub Actions workflow automates public job discovery, verification, review and approved publication. Activation is disabled by default. See [automation setup](AUTOMATION.md). The public site remains static.

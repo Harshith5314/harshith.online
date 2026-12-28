@@ -1,0 +1,57 @@
+name: Job intake (owner Telegram bot)
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      recheck:
+        description: 'Also recheck existing jobs'
+        type: boolean
+        default: false
+
+concurrency:
+  group: harshith-job-intake
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  poll:
+    if: github.ref == 'refs/heads/main' && vars.JOB_BOT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check for pending updates without acknowledging
+        id: preflight
+        env:
+          JOB_BOT_RECHECK: ${{ github.event.schedule == '17 3 * * *' || inputs.recheck == true }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+        run: node scripts/intake/preflight.mjs
+      - if: steps.preflight.outputs.needed == 'true'
+        run: npm ci
+      - if: steps.preflight.outputs.needed == 'true'
+        run: |
+          git config user.name "Harshith Jobs Bot"
+          git config user.email "harshith-jobs[bot]@users.noreply.github.com"
+      - name: Poll owner bot and process approvals
+        if: steps.preflight.outputs.needed == 'true'
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+          JOB_BOT_ENABLED: ${{ vars.JOB_BOT_ENABLED }}
+          JOB_BOT_RECHECK: ${{ github.event.schedule == '17 3 * * *' || inputs.recheck == true }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
+        run: npm run jobs:bot

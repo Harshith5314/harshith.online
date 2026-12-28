@@ -5,3 +5,5 @@ Use clean slugs. Keep files under 25 MiB, images below 200 KB and local PDFs bel
 Follow CONTENT_GUIDE.md and .agents/skills/add-job/SKILL.md for every lead. Never include private intake in Git. Run npm test and npm run check as well as the validation and build commands. Use only a feature branch and do not publish without separate authorization.
 
 For the jobs-only release, keep the homepage focused on listings. No public resources, utilities, guides or news routes until the owner requests their return. The full hub is preserved on feature/student-hub.
+
+The optional job intake workflow is external to the static frontend and disabled by default. Follow AUTOMATION.md. Never commit raw intake, credentials, private Telegram IDs or data from another user. A held bot lead stays in the private owner chat unless a human explicitly records a minimal public-safe pending stub. Explicitly enable production publication only after owner approval.

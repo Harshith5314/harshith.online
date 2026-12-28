@@ -1,0 +1,41 @@
+# Job intake automation — verification (28 December 2026)
+
+The jobs-only website source and public data are unchanged. All tests used isolated synthetic records, mock Telegram/employer response functions and, for the publisher, a temporary local Git repository and bare remote. No Telegram token, chat ID, real job data or production deployment was used.
+
+| Check | Result |
+|---|---|
+| Existing jobs-related unit tests | 29/29 passed |
+| New intake tests | 23/23 passed |
+| Combined unit/integration tests | 52/52 passed |
+| Astro TypeScript check | 0 errors, warnings, hints |
+| Production validation | 0 active jobs, 1 existing pending public-safe lead |
+| Production build | 19 pages, 38 files, 187,274 bytes (unchanged from jobs-only release) |
+| Extracted job -> real isolated Astro build | 20 pages, 39 files |
+| Mobile end-to-end | Passed: legitimate fixture extraction, skill/batch/experience/location search filters, no-match state, saving, detail and exact official Apply URL |
+| Mobile site visual inspection | Existing design preserved; inspected generated 360px mobile listing/detail screenshots |
+| Local Git integration | Data-only commit pushed to temporary bare repository; failed validation/build restores data without pushing |
+| Production fixture leakage | None; synthetic content never added to jobs.json |
+
+New tests verify the initial public aggregator link chain, generic structured employer records, matching job-specific forms, published Lever and Greenhouse responses, owner-only bot actions, preview signing and re-verification, rejection, expiry, duplicate approvals, trusted prefixes, no unverified job publication, secure URL checks, private URL query rejection, restricted DNS address filtering, robots rules, exact deadline/unknown field behavior and daily closure/recheck behavior.
+
+## Reproduce
+
+```sh
+npm run check-jobs
+npm test
+npm run check
+npm run build
+# Install Chromium or set CHROME_PATH first.
+node tests/intake-e2e.mjs
+```
+
+Screenshot evidence is in ignored artifacts/intake/mobile-filtered-job.png and mobile-detail.png. The e2e runner makes a temporary nested build with a synthetic Testwork Labs role and deletes it afterward.
+
+## Not yet verified
+
+- Real network fetches on the GitHub runner, actual Telegram credentials/configuration, scheduled Actions runs, the production Git push, Cloudflare Git webhook and live deployment.
+- Sources lacking structured data, explicit India location or deadline, or requiring JavaScript/login/CAPTCHA are intentionally held. There is no automatic human-equivalent browsing, no LLM, and no automatic approval of new employer tenants.
+- Registry entries are manually verified once per employer through the owner command. Unknown fields are left unset; the extracted description is a factual original summary, not a verbatim description.
+- The repository's existing dependency lock already contains parse5 8.1.1. It is now declared explicitly with the same pinned version; the existing installed packages were used for checks. A fresh cloud npm ci is part of the workflow but has not run in production.
+
+Do not activate or merge the feature branch until the owner completes and authorizes setup in AUTOMATION.md.

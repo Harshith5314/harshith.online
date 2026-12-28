@@ -19,3 +19,7 @@ Use pending-jobs.json only for minimal public-safe leads. Keep private notes in 
 - Update site.json for name, logo, founder, description, timezone, URL and review interval. Update socials.json only with verified owner links.
 - The complete guides, resources, AI tools, resume and utilities implementation is preserved on feature/student-hub. Do not restore these routes to the jobs-only release until explicitly requested.
 - GitHub issues are public. Verify issues are enabled before promotion. Never add private intake, credentials or deployment keys to Git.
+
+## Owner-only automated intake
+
+See AUTOMATION.md. Forward only public links to the private owner bot. The bot holds failed leads in the chat rather than writing private intake or unreviewed leads to the public repository. Approve a site/tenant only after manual confirmation. Every publishable record requires a new confirmation of the official application, a matching signed preview, all validation gates, and an explicitly enabled production workflow.
