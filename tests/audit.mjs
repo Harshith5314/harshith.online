@@ -13,7 +13,7 @@ const browser = await chromium.launch({
 const data = { browser: browser.version(), results: {} }
 try {
   for (let n = 1; n <= 3; n++)
-    for (const route of ['', 'saved/']) {
+    for (const route of ['']) {
       const name = route.replaceAll('/', '-') || 'home-',
         file = dest + '/' + name + n + '.json'
       if (!fs.existsSync(file)) {

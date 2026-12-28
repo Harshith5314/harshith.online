@@ -2,7 +2,7 @@
 import type { Job } from '../lib/schema'
 import { href } from '../lib/links'
 import { MapPin, BadgeCheck, ArrowUpRight, Share2 } from 'lucide-astro'
-import Save from './Save.astro'
+
 interface Props {
   job: Job
   detail?: boolean
@@ -11,7 +11,8 @@ interface Props {
 }
 const { job: j, detail, saved, initiallyVisible } = Astro.props,
   path = href('jobs/' + j.slug),
-  url = encodeURIComponent(new URL(path, Astro.site).href)
+  shareUrl = new URL(path, Astro.site).href,
+  url = encodeURIComponent(shareUrl)
 const pay =
   [j.salaryMin, j.salaryMax].filter((x) => x !== null).join(' – ') ||
   (j.stipend !== null ? 'Stipend ' + j.stipend : '')
@@ -20,7 +21,11 @@ const pay =
 <article
   class="job panel"
   data-job={j.id}
-  data-saved-card={saved ? 'j:' + j.id : undefined}
+  data-status={j.status}
+  data-deadline={j.deadline}
+  data-zone={j.deadlineTimezone || 'Asia/Kolkata'}
+  data-added={j.addedOn}
+  data-apply-url={j.applyUrl}
   hidden={!detail && !saved && !initiallyVisible}
 >
   <div class="row">
@@ -37,10 +42,7 @@ const pay =
         ><BadgeCheck size={15} />Verified {j.verifiedOn}</small
       >
     </div><div class="push row">
-      <button class="icon" aria-label="Share role" data-share={path}><Share2 size={18} /></button><Save
-        id={'j:' + j.id}
-        title={j.role}
-      />
+      <button class="icon" aria-label="Share role" data-share={shareUrl}><Share2 size={18} /></button>
     </div>
   </div>
   {
@@ -102,7 +104,7 @@ const pay =
             <a href={'https://wa.me/?text=' + url}>WhatsApp</a>
             <a href={'https://t.me/share/url?url=' + url}>Telegram</a>
             <a href={'https://www.linkedin.com/sharing/share-offsite/?url=' + url}>LinkedIn</a>
-            <button data-copy data-share={path}>
+            <button data-copy data-share={shareUrl}>
               Copy link
             </button>
             <a href={href('report')}>Report a job</a>

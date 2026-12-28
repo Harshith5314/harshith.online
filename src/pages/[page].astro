@@ -1,10 +1,10 @@
 ---
 import Layout from '../layouts/Layout.astro'
-import { info, issue } from '../lib/catalog'
+import { info } from '../lib/catalog'
 import c from '../data/site.json'
 import s from '../data/socials.json'
 export function getStaticPaths() {
-  return Object.keys(info).map((page) => ({ params: { page } }))
+  return Object.keys(info).filter((page) => page !== "submit").map((page) => ({ params: { page } }))
 }
 const k = Astro.params.page!
 const copy: Record<string, string> = {
@@ -12,7 +12,7 @@ const copy: Record<string, string> = {
   contact:
     'Reach the editor on Instagram. For corrections, include a public link and the field to check.',
   privacy:
-    'No analytics, tracking cookies or accounts. Preferences, saved jobs and recently viewed roles stay in this browser. Clear them from Saved. Hosts can process request logs. External destinations have their own policies.',
+    'No analytics, tracking cookies or accounts. Theme preferences stay in this browser. Hosts can process request logs. External destinations have their own policies.',
   terms:
     'Confirm deadlines and eligibility with employers. No selection or hiring outcome is guaranteed. External content belongs to its owners.',
   disclaimer:
@@ -29,13 +29,7 @@ const copy: Record<string, string> = {
       ) : (
         <>
           <>
-            <p>
-              GitHub issues are public. Include only public links and details. Never include resumes,
-              private messages or contact information.
-            </p>
-            <a class="btn" href={issue(k)}>
-              Open issue form ↗
-            </a>
+            <p>Report corrections through Instagram. Include only the individual public job link and the detail to verify. Never send resumes or private information.</p>
           </>
         </>
       )

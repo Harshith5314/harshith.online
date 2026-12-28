@@ -1,8 +1,8 @@
-# Harshith.online — jobs-only release
+# Harshith.online — individual job links
 
-A focused, static job board for Indian candidates: verified jobs, internships, filters, deadline status, details, saved jobs and direct employer applications. No accounts, database, runtime APIs, tracking or paid services.
+A static site for sharing one verified Indian job opportunity at a time. The homepage is informational, and each job has its own unlisted URL. There is no public directory, category page, saved page, feed, sitemap, or client-side all-jobs payload. Management and search are available only to the configured owner in Telegram. No runtime API, paid services or accounts are required.
 
-The complete previous career hub (resources, guides, news, resume and browser tools) is preserved on `feature/student-hub`. This branch intentionally excludes those routes and their assets from the build. The homepage is the job board; `/jobs/` remains a compatible alias.
+Unlisted URLs are public, not access-controlled: links may be reshared or guessed. Search engine noindex is advisory. The public GitHub repository still contains published job records and history; it is not an access-controlled catalog. Never store private data there. The previous directory and full hub are preserved on feature/job-intake-automation and feature/student-hub.
 
 ## Run locally
 
@@ -29,10 +29,7 @@ Install Chromium once using `npx playwright install chromium` or set CHROME_PATH
 
 ```sh
 npm run test:e2e
-node tests/fixture-build.mjs
-npm run test:e2e -- --fixture
-node tests/extended.mjs
-node tests/release-accessibility.mjs
+node tests/intake-e2e.mjs
 python tests/output.py
 npm run audit:mobile
 ```

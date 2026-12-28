@@ -50,6 +50,7 @@ jobs:
         if: steps.preflight.outputs.needed == 'true'
         env:
           ASTRO_TELEMETRY_DISABLED: '1'
+          SITE_URL: ${{ vars.SITE_URL }}
           JOB_BOT_ENABLED: ${{ vars.JOB_BOT_ENABLED }}
           JOB_BOT_RECHECK: ${{ github.event.schedule == '17 3 * * *' || inputs.recheck == true }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

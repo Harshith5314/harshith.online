@@ -59,9 +59,6 @@ for root, prefix in [(Path('dist'), '/'), (Path('artifacts/fixture'), '/harshith
             if u.fragment:
                 assert u.fragment in pages[target].ids, (file, target, u.fragment)
             total += 1
-    for name in ('sitemap','jobs','rss'):
-        xml.parse(root / (name+'.xml'))
-    assert 'sitemap.xml' in (root/'robots.txt').read_text()
-    manifest = json.loads((root/'manifest.webmanifest').read_text())
-    assert all((root / icon['src']).exists() for icon in manifest['icons'])
+    for name in ('sitemap.xml','jobs.xml','rss.xml','manifest.webmanifest','saved/index.html','jobs/index.html'):
+        assert not (root/name).exists(), name
     print(root, len(pages), 'pages', total, 'local links, assets and anchors verified')

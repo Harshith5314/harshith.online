@@ -1,6 +1,6 @@
 # Owner-only job intake automation
 
-The static jobs site stays unchanged. A separate, event-based GitHub Actions workflow reads an owner-only Telegram bot, resolves a public job lead, verifies an official employer posting and application form, creates a structured draft, and publishes only after owner approval. No paid model, server, database, or WhatsApp account scraping is needed.
+The static site publishes individual job links only. A separate, event-based GitHub Actions workflow reads an owner-only Telegram bot, resolves a public job lead, verifies an official employer posting and application form, creates a structured draft, and publishes only after owner approval. No paid model, server, database, or WhatsApp account scraping is needed.
 
 **Activation is intentionally disabled until you explicitly authorize release and configure it.** This implementation is tested locally with isolated fixtures, not a real bot or a real Cloudflare deployment.
 
@@ -9,14 +9,14 @@ The static jobs site stays unchanged. A separate, event-based GitHub Actions wor
 1. Copy the public link or share a public WhatsApp job message into your Telegram bot. Text and hidden embedded HTTPS links are supported; photos, documents, private groups and unrelated personal details are not processed.
 2. The scheduled workflow polls every 15 minutes (at minutes 7/22/37/52), or you can use Run workflow in GitHub to poll sooner. GitHub may delay or skip scheduled runs and may disable schedules after 60 days of inactivity. Telegram retains unreceived updates for no more than 24 hours; do not rely on this as a permanent queue.
 3. The resolver visits at most 12 distinct lead/link pages (maximum depth 2, up to 5 initial URLs) and follows bounded redirects. It reads HTML JobPosting JSON-LD or matching public Lever/Greenhouse GET endpoints. It never submits an application. The owner must first confirm an employer's specific hiring prefix. Other source types (including JavaScript-only Workday pages) are held if the structured posting and form cannot be verified.
-4. Verified facts populate the existing jobs.json fields and filters. Unknown salary, eligibility, work arrangement and experience stay null; unknown skills and batches stay empty. The description is an original concise factual summary and the full details are available from the employer. Only confirmed India roles with explicit deadlines are eligible. Missing/conflicting deadlines, unclear IDs, ambiguous listings, robots restrictions, challenges and inaccessible applications are held privately in the bot.
+4. Verified facts populate the existing jobs.json fields and private Telegram search. Unknown salary, eligibility, work arrangement and experience stay null; unknown skills and batches stay empty. The description is an original concise factual summary and the full details are available from the employer. Only confirmed India roles with explicit deadlines are eligible. Missing/conflicting deadlines, unclear IDs, ambiguous listings, robots restrictions, challenges and inaccessible applications are held privately in the bot.
 5. In Telegram, tap **Approve & publish**, **Reject**, or **Recheck / refresh**. Approving re-fetches the official source and compares a signed snapshot of the facts. A changed record requires a new approval. Previews expire after 24 hours. Repeated approvals cannot duplicate a job.
 6. The workflow runs job validation, unit tests, Astro type check and the static build before an ordinary, non-force Git push. No push is allowed outside an explicitly enabled main-branch Actions run. GitHub must permit that push; if a protected branch rejects it the workflow stops safely rather than bypassing protection. With Cloudflare Pages Git integration enabled on main, a successful push triggers a rebuild. The bot confirms the Git push, not a live production deployment.
 7. A daily check at 03:17 UTC (08:47 IST) closes passed deadlines and confirmed closed official postings, refreshes unchanged verified records, and reports inaccessible/changed records for human review. At most 20 due live records are checked per daily run. Inaccessible sources are not assumed closed. The site already disables application links at exact deadlines.
 
 ## One-time setup (owner)
 
-1. Review and authorize merging `feature/job-intake-automation` into main. If you have not deployed the jobs-only site yet, follow DEPLOYMENT.md to connect Cloudflare Pages to main on the free plan. Do not merge or buy anything automatically.
+1. Review and authorize merging `feature/individual-job-links` into main. If you have not deployed the jobs-only site yet, follow DEPLOYMENT.md to connect Cloudflare Pages to main on the free plan. Do not merge or buy anything automatically.
 2. In Telegram open the official @BotFather and run `/newbot`. Set a name and username, and keep its token secret. Use a new bot only for this job intake. In BotFather you can disallow joining groups; the workflow independently rejects all group chats. Open the new bot and send `/start`.
 3. Get your numeric Telegram user ID using the official API from your own computer. In PowerShell, run the following; the token is entered at a masked prompt, not included in the command history. The result prints private-chat sender IDs from current unreceived updates. Confirm the ID for your own /start message.
 
@@ -33,7 +33,7 @@ The static jobs site stays unchanged. A separate, event-based GitHub Actions wor
 4. Open GitHub repository Settings → Secrets and variables → Actions → Secrets → **New repository secret**. Add:
    - `TELEGRAM_BOT_TOKEN` = token from BotFather
    - `TELEGRAM_OWNER_ID` = your numeric private Telegram sender ID
-5. In the same settings, open Variables → New repository variable. Only when you want the automation to make approved content pushes, create `JOB_BOT_ENABLED` with value `true`. Set to `false` or delete it to pause. Repository Actions must be enabled. The workflow needs the built-in, repository-scoped GITHUB_TOKEN permission to write contents; no PAT is required.
+5. In the same settings, open Variables → New repository variable. Add SITE_URL matching the verified deployed HTTPS URL from Cloudflare Pages (including any path). Only when you want the automation to make approved content pushes, create `JOB_BOT_ENABLED` with value `true`. Set to `false` or delete it to pause. Repository Actions must be enabled. The workflow needs the built-in, repository-scoped GITHUB_TOKEN permission to write contents; no PAT is required.
 6. Go to Actions → Job intake (owner Telegram bot) → Run workflow → branch main. Check that the run succeeds and you receive a reply to /start. A schedule cannot run from a feature branch. If you want to check existing posts manually, select the optional recheck input.
 7. Verify that one real job passes approval, that only the intended JSON changes are committed, and that Cloudflare actually finishes deployment. **The feature is not live until all of these owner setup steps are complete.**
 
@@ -49,6 +49,8 @@ This is a fictional format example, **not an employer to trust**. The prefix mus
 
 Commands:
 - `/help`: usage
+- `/jobs [search]`: private search of existing records (up to 10 results; narrow by role, company, batch, skills or location).
+- `/share job-id`: returns only the matching website URL as a separate message for an active job; confirm the deployment before sharing. No listing directory is exposed by the website. The public GitHub source remains readable; this is not authentication.
 - `/employers`: list trusted prefixes
 - `/close job-id`: close a listing you independently confirmed is closed
 - Recheck / refresh: re-fetch details; manual edits are not allowed to override verified facts.

@@ -416,6 +416,7 @@ function machine(overrides = {}) {
     store,
     reader: mockReader(overrides),
     clock: () => now,
+    siteUrl: 'https://jobs.example.org/portal/',
   })
   const msg = (text, owner = 42) => ({
     update_id: 1,
@@ -634,4 +635,22 @@ test('do not retrieve personal-token URLs; official URL query limited to job ide
     /private-or-sensitive-url/,
   )
   assert.throws(() => officialUrl('https://careers.example.com/jobs/1?candidateName=person'), Hold)
+})
+
+test('private catalog search and share emits only the specific site link', async () => {
+  const m = machine()
+  await m.process(m.msg(article))
+  await m.process(m.callback(m.sent.at(-1)))
+  const j = m.store.load().jobs[0]
+  const count = m.sent.length
+  await m.process(m.msg('/jobs', 7))
+  await m.process(m.msg('/share ' + j.id, 7))
+  assert.equal(m.sent.length, count)
+  await m.process(m.msg('/jobs ' + j.company))
+  assert.match(m.sent.at(-1).text, /1 matching jobs/)
+  await m.process(m.msg('/share ' + j.id))
+  assert.equal(m.sent.at(-1).text, 'https://jobs.example.org/portal/jobs/' + j.slug + '/')
+  await m.process(m.msg('/close ' + j.id))
+  await m.process(m.msg('/share ' + j.id))
+  assert.match(m.sent.at(-1).text, /closed or expired/)
 })

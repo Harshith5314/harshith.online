@@ -1,53 +1,24 @@
 ---
-import { BriefcaseBusiness, SunMoon, Bookmark } from 'lucide-astro'
+import { BriefcaseBusiness, SunMoon } from 'lucide-astro'
 import config from '../data/site.json'
 import social from '../data/socials.json'
-import { info, jobs } from '../lib/catalog'
+import { info } from '../lib/catalog'
 import { base, href } from '../lib/links'
 import '../style.css'
 interface Props {
   title: string
   desc?: string
-  schema?: object
-  noindex?: boolean
 }
-const { title, desc = config.description, schema, noindex } = Astro.props
-const path = Astro.url.pathname.slice(base.length).replace(/\/$/, '')
+const { title, desc = config.description } = Astro.props
 const origin = new URL(base, Astro.site).href
-const canonical = path === 'jobs' ? origin : new URL(Astro.url.pathname, Astro.site).href
-const onBoard = !path || path === 'jobs' || path.startsWith('jobs/')
-const schemas = [
-  {
-    '@type': 'WebSite',
-    name: config.name,
-    url: origin,
-    author: { '@type': 'Person', name: config.owner, url: social.instagram },
-  },
-  ...(path && path !== 'jobs'
-    ? [
-        {
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Jobs', item: origin },
-            { '@type': 'ListItem', position: 2, name: title, item: canonical },
-          ],
-        },
-      ]
-    : []),
-  ...(schema ? [schema] : []),
-]
+const canonical = new URL(Astro.url.pathname, Astro.site).href
 const full = title + ' | ' + config.name
-const index = jobs.map((j) => ({
-  key: 'j:' + j.id,
-  name: j.role + ' · ' + j.company,
-  path: 'jobs/' + j.slug,
-  dates: {
-    deadline: j.deadline,
-    deadlineTimezone: j.deadlineTimezone,
-    status: j.status,
-    addedOn: j.addedOn,
-  },
-}))
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: config.name,
+  url: origin,
+}
 ---
 
 <!doctype html>
@@ -70,53 +41,21 @@ const index = jobs.map((j) => ({
     <meta name="twitter:description" content={desc} />
     <meta name="theme-color" content="#080C10" />
     <link rel="icon" href={href('icon192.png')} />
-    <link rel="manifest" href={href('manifest.webmanifest')} />
-    <link rel="alternate" type="application/rss+xml" href={href('rss.xml')} />
-    {noindex && <meta name="robots" content="noindex" />}
-    {
-      schemas.map((s) => (
-        <script
-          is:inline
-          type="application/ld+json"
-          data-schema={s['@type' as keyof typeof s]}
-          set:html={JSON.stringify({ '@context': 'https://schema.org', ...s }).replaceAll(
-            '<',
-            '\\u003c',
-          )}
-        />
-      ))
-    }
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replaceAll('<', '\\u003c')} />
   </head>
-  <body data-path={path} data-jobs={JSON.stringify(index)}>
+  <body>
     <a class="skip" href="#main">Skip to content</a>
     <header>
       <div class="wrap row header-inner">
-        <a class="logo row" href={base}>
-          <BriefcaseBusiness size={24} /><span>{config.logo}<em>{config.suffix}</em></span>
-        </a>
-        <nav class="row top" aria-label="Primary">
-          <a href={base} aria-current={onBoard ? 'page' : undefined}>Jobs</a>
-          <a class="row saved" href={href('saved')} aria-current={path === 'saved' ? 'page' : undefined}>
-            <Bookmark size={18} /><span>Saved</span><b id="total">0</b>
-          </a>
-        </nav>
-        <button class="icon" id="theme" aria-label="Change theme"><SunMoon size={21} /></button>
+        <span class="logo row"><BriefcaseBusiness size={24} /><span>{config.logo}<em>{config.suffix}</em></span></span>
+        <button class="icon push" id="theme" aria-label="Change theme"><SunMoon size={21} /></button>
       </div>
     </header>
-    <main class="wrap main" id="main">
-      {
-        path && path !== 'jobs' && (
-          <a class="back" href={base}>
-            ← All jobs
-          </a>
-        )
-      }
-      <slot />
-    </main>
+    <main class="wrap main" id="main"><slot /></main>
     <footer class="wrap">
       <div class="row wrapline">
-        {Object.entries(info).map(([p, n]) => <a href={href(p)}>{n}</a>)}
-        <a href={href('rss.xml')}>RSS</a>
+        {Object.entries(info).filter(([p]) => p !== 'submit' && p !== 'report').map(([p,n]) => <a href={href(p)}>{n}</a>)}
       </div>
       <p>© {config.owner} · <a href={social.instagram}>{social.handle}</a></p>
     </footer>

@@ -13,6 +13,11 @@ async function main() {
     throw new Hold('automation-disabled-or-not-on-main')
   const token = process.env.TELEGRAM_BOT_TOKEN || '',
     owner = process.env.TELEGRAM_OWNER_ID || ''
+  const siteUrl = process.env.SITE_URL || ''
+  let site: URL
+  try { site = new URL(siteUrl) } catch { throw new Hold('missing-site-url') }
+  if (site.protocol !== 'https:' || site.username || site.password || site.search || site.hash || site.port)
+    throw new Hold('invalid-site-url')
   const telegram = createTelegram(token, owner)
   const store = createStore(process.cwd()),
     reader = createReader()
@@ -26,6 +31,7 @@ async function main() {
       signingSecret: token,
       store,
       reader,
+      siteUrl,
     }),
   )
   if (process.env.JOB_BOT_RECHECK === 'true') await recheck(store, reader, telegram)

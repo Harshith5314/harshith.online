@@ -1,41 +1,14 @@
 ---
 import Layout from '../../layouts/Layout.astro'
-import Board from '../../components/Board.astro'
 import Job from '../../components/Job.astro'
-import { boards, jobs } from '../../lib/catalog'
-import { state } from '../../lib/time'
+import { jobs } from '../../lib/catalog'
 export function getStaticPaths() {
-  return [
-    ...Object.keys(boards).map((k) => ({ params: { part: k === 'jobs' ? undefined : k } })),
-    ...jobs.map((j) => ({ params: { part: j.slug } })),
-  ]
+  return jobs.map((job) => ({ params: { part: job.slug }, props: { job } }))
 }
-const kind = Astro.params.part || 'jobs',
-  j = jobs.find((x) => x.slug === kind)
-const active = j && state(j, Date.now())
-const schema =
-  j && active?.active && j.postedOn
-    ? {
-        '@type': 'JobPosting',
-        title: j.role,
-        datePosted: j.postedOn,
-        description: j.summary,
-        validThrough: new Date(j.deadline.includes('T') ? active.end : active.end - 1).toISOString(),
-        hiringOrganization: { '@type': 'Organization', name: j.company },
-        jobLocation: j.locations.map((city) => ({
-          '@type': 'Place',
-          address: { '@type': 'PostalAddress', addressLocality: city, addressCountry: 'IN' },
-        })),
-      }
-    : undefined
+const { job: j } = Astro.props
 ---
 
-<Layout
-  title={j ? j.role + ' at ' + j.company : boards[kind]}
-  desc={j?.summary}
-  schema={schema}
-  noindex={kind === 'expired' || (!!j && !active?.active)}
->
-  {j && <Job job={j} detail />}{!j && <Board kind={kind} home={kind === 'jobs'} />}
-  <script src="../../scripts/jobs.ts"></script>
+<Layout title={j.role + ' at ' + j.company} desc={j.summary}>
+  <Job job={j} detail />
+  <script src="../../scripts/detail.ts"></script>
 </Layout>

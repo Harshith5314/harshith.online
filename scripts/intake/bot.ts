@@ -192,6 +192,8 @@ const HELP = [
   'Share or paste a public job URL or WhatsApp message (no private personal details). A preview is sent only if the source can be verified.',
   '/trust employer-id | Exact Company Name | https://official-company-careers/tenant/ — first manually confirm that the employer owns this website or ATS tenant. This saves a trusted prefix, not a job.',
   '/employers — show trusted companies',
+  '/jobs [search] — privately find up to 10 matching jobs',
+  '/share job-id — send only the individual website URL (after deployment is verified by you)',
   '/close job-id — close a listing after confirming it is no longer open',
   '/help — show commands',
   'Missing deadlines, ambiguous links, pages requiring login/challenges and untrusted employers are held, not published.',
@@ -234,9 +236,18 @@ export function createProcessor(opts: {
   store: Store
   reader: Reader
   clock?: () => number
+  siteUrl?: string
 }) {
   const { telegram, owner, botId, signingSecret, store, reader } = opts,
     now = opts.clock || Date.now
+  const shareUrl = (j: Job) => {
+    if (!opts.siteUrl) throw new Hold('missing-site-url')
+    const base = new URL(opts.siteUrl)
+    if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash || base.port)
+      throw new Hold('invalid-site-url')
+    base.pathname = base.pathname.replace(/\/?$/, '/')
+    return new URL('jobs/' + j.slug + '/', base).href
+  }
   const rejected = new Set<number>()
   const privateOwner = (m: BotMessage) => m.chat?.type === 'private' && String(m.chat.id) === owner
   async function preview(j: Job) {
@@ -252,6 +263,24 @@ export function createProcessor(opts: {
     const text = (m.text || m.caption || '').slice(0, 10000).trim()
     if (/^\/(start|help)(?:@\w+)?(?:\s|$)/i.test(text)) {
       await telegram.send(HELP)
+      return
+    }
+    if (/^\/jobs(?:\s|$)/i.test(text)) {
+      const query = text.replace(/^\/jobs\s*/i, '').trim().toLowerCase()
+      const matches = store.load().jobs.filter((j) =>
+        [j.id, j.company, j.role, ...j.locations, ...j.requiredSkills, ...j.experienceLevels, ...j.eligibleBatches.map(String)].join(' ').toLowerCase().includes(query))
+      const selected = matches.slice().reverse().slice(0, 10)
+      await telegram.send(matches.length
+        ? matches.length + ' matching jobs — latest 10 shown. Use /share job-id after confirming deployment.\n\n' +
+          selected.map(j => j.id + ' | ' + j.company + ' | ' + j.role + ' | ' + state(j, now()).label).join('\n').slice(0, 3500)
+        : 'No matching jobs.')
+      return
+    }
+    if (/^\/share\s+/i.test(text)) {
+      const j = store.load().jobs.find(j => j.id === text.replace(/^\/share\s+/i, '').trim())
+      if (!j) throw new Hold('unknown-job-id')
+      if (!state(j, now()).active) throw new Hold('official-posting-closed')
+      await telegram.send(shareUrl(j))
       return
     }
     if (/^\/employers\s*$/i.test(text)) {
@@ -385,6 +414,7 @@ export function createProcessor(opts: {
         j.company +
         '\nJob ID: ' +
         j.id +
+        (opts.siteUrl ? '\nWebsite link (verify deployment before sharing): ' + shareUrl(j) + '\nUse /share ' + j.id + ' for the link only.' : '\nConfigure SITE_URL for share links.') +
         '\nCloudflare Pages will rebuild if Git integration is enabled. Deployment is not confirmed by this message.',
     )
   }

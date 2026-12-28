@@ -86,18 +86,9 @@ try {
   const p = await browser.newPage({ viewport: { width: 360, height: 844 }, colorScheme: 'dark' })
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto(server.url + '?experience=fresher&batch=2026&location=Hyderabad&q=Python')
-  assert.equal(await p.locator('.job:visible').count(), 1)
-  assert.match(await p.locator('.job:visible h2').textContent(), /Cloud Developer Apprentice/)
-  assert.equal(await p.locator('[data-apply]').first().getAttribute('href'), apply)
-  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  fs.mkdirSync('artifacts/intake', { recursive: true })
-  await p.screenshot({ path: 'artifacts/intake/mobile-filtered-job.png', fullPage: true })
-  await p.locator('.job:visible [data-save]').click()
-  await p.goto(server.url + 'saved/')
-  assert.equal(await p.locator('.job:visible').count(), 1)
-  await p.goto(server.url + '?batch=2025')
-  assert.equal(await p.locator('.job:visible').count(), 0)
+  await p.goto(server.url)
+  assert.equal(await p.locator('.job').count(), 0)
+  assert.equal((await p.goto(server.url + 'jobs/')).status(), 404)
   await p.goto(server.url + 'jobs/' + jobs[0].slug + '/')
   assert.match(await p.locator('h1').textContent(), /Cloud Developer Apprentice/)
   assert.equal(await p.locator('[data-apply]').first().getAttribute('href'), apply)
@@ -106,7 +97,7 @@ try {
   await p.screenshot({ path: 'artifacts/intake/mobile-detail.png', fullPage: true })
   assert.deepEqual(errors, [])
   console.log(
-    'PASS extracted job rendered, filtered, saved, and linked correctly in mobile nested static build',
+    'PASS extracted job rendered, isolated, and linked correctly in mobile nested static build',
   )
 } finally {
   await browser?.close()
