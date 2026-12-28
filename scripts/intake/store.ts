@@ -5,6 +5,7 @@ import { Hold } from './network.ts'
 import { validateRegistry } from './extract.ts'
 import { validate } from '../../src/lib/schema.ts'
 import type { Data, Store } from './bot.ts'
+import { quota } from './batch.ts'
 
 const paths = ['src/data/jobs.json', 'src/data/employers.json', 'src/data/pending-jobs.json']
 const run = (cmd: string, args: string[], cwd: string) => {
@@ -24,7 +25,20 @@ const run = (cmd: string, args: string[], cwd: string) => {
     maxBuffer: 2 * 1024 * 1024,
   }).trim()
 }
-export function createStore(root: string): Store {
+export function publicationQuota(root: string, now = Date.now()) {
+  const lines = run('git', ['log', '--format=%ct%x09%s', 'HEAD'], resolve(root))
+  const history = lines
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const split = line.indexOf('\t')
+      const time = Number(line.slice(0, split)) * 1000
+      if (split < 0 || !Number.isFinite(time)) throw new Hold('invalid-quota-history')
+      return { time, subject: line.slice(split + 1) }
+    })
+  return quota(now, history)
+}
+export function createStore(root: string, enforceQuota = false): Store {
   const cwd = resolve(root)
   const read = (p: string) => fs.readFileSync(resolve(cwd, p), 'utf8')
   const load = (): Data => ({
@@ -64,6 +78,13 @@ export function createStore(root: string): Store {
       } catch {
         paths.forEach((p, i) => fs.writeFileSync(resolve(cwd, p), old[i]))
         throw new Hold('publish-gate-failed')
+      }
+      if (enforceQuota) {
+        const limit = publicationQuota(cwd)
+        if (limit) {
+          paths.forEach((p, i) => fs.writeFileSync(resolve(cwd, p), old[i]))
+          throw new Hold(limit)
+        }
       }
       // A push failure halts the run; next run checks out the latest remote state. Never force-push.
       try {

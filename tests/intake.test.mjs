@@ -17,6 +17,7 @@ import {
 } from '../scripts/intake/extract.ts'
 import { createProcessor, signature, makePreview, poll, recheck } from '../scripts/intake/bot.ts'
 import { createStore } from '../scripts/intake/store.ts'
+import { createBatch, BATCH_SUBJECT } from '../scripts/intake/batch.ts'
 import { validate } from '../src/lib/schema.ts'
 const now = Date.parse('2026-12-28T06:00:00Z')
 const prefix = 'https://careers.example.com/jobs/'
@@ -461,6 +462,31 @@ test('private owner-only intake, approval publishes exactly once, removes matchi
   assert.equal(m.changes.length, 1)
   await m.process(m.callback(p))
   assert.equal(m.changes.length, 1)
+})
+test('real repeated approval callbacks in a single batch commit one job', async () => {
+  const m = machine()
+  await m.process(m.msg(article))
+  const preview = m.sent.at(-1)
+  const batch = createBatch(m.store, m.telegram)
+  const process = createProcessor({
+    telegram: batch.telegram,
+    owner: '42',
+    botId: 99,
+    signingSecret: 'test-secret-not-production',
+    store: batch.store,
+    reader: mockReader(),
+    clock: () => now,
+    siteUrl: 'https://jobs.example.org/portal/',
+  })
+  await process(m.callback(preview))
+  await process(m.callback(preview))
+  assert.equal(m.store.load().jobs.length, 0)
+  assert.equal(batch.store.load().jobs.length, 1)
+  assert.equal(m.sent.length, 1)
+  await batch.flush()
+  assert.deepEqual(m.changes, [BATCH_SUBJECT])
+  assert.equal(m.store.load().jobs.length, 1)
+  assert.match(m.sent.at(-1).text, /already listed/)
 })
 test('reject, expired callback, forged signature or foreign bot not published', async () => {
   for (const scenario of ['reject', 'expired', 'forged', 'foreign-bot']) {

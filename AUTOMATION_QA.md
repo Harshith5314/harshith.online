@@ -39,3 +39,10 @@ Screenshot evidence is in ignored artifacts/intake/mobile-filtered-job.png and m
 - The repository's existing dependency lock already contains parse5 8.1.1. It is now declared explicitly with the same pinned version; the existing installed packages were used for checks. A fresh cloud npm ci is part of the workflow but has not run in production.
 
 Do not activate or merge the feature branch until the owner completes and authorizes setup in AUTOMATION.md.
+
+## Hourly batching follow-up
+
+- Local test run: 61/61 passed, including IST window boundaries, repeated manual retries, daily/monthly caps, conservative Git-history reserve, single commit for multiple approvals, real duplicate approval callbacks, failed push retaining Telegram updates, and no commits on read-only polls.
+- Astro check: 0 errors, warnings or hints; data validation and production static build passed (8 pages, 19 files, zero active jobs). The 15-page existing isolated fixture output also passed independent link/no-catalog verification; no new mobile browser run was needed for the workflow-only change.
+- The feature branch retains the release lock. Real Telegram polling, a real approved job, GitHub-to-Cloudflare publishing and exact live application link remain to be tested after explicit activation authorization.
+- Publication guard is based on Git history, not Cloudflare's account-wide usage API. Manual dashboard builds, other projects and platform retries can consume the reserved capacity; no third-party plan is guaranteed free forever.
