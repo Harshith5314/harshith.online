@@ -46,3 +46,12 @@ Do not activate or merge the feature branch until the owner completes and author
 - Astro check: 0 errors, warnings or hints; data validation and production static build passed (8 pages, 19 files, zero active jobs). The 15-page existing isolated fixture output also passed independent link/no-catalog verification; no new mobile browser run was needed for the workflow-only change.
 - The feature branch retains the release lock. Real Telegram polling, a real approved job, GitHub-to-Cloudflare publishing and exact live application link remain to be tested after explicit activation authorization.
 - Publication guard is based on Git history, not Cloudflare's account-wide usage API. Manual dashboard builds, other projects and platform retries can consume the reserved capacity; no third-party plan is guaranteed free forever.
+
+## Extraction upgrade (28 December 2026)
+
+- 71/71 unit and integration tests passed; eight focused extraction/robots tests passed again after tightening the conflicting-country guard.
+- Astro check: zero errors, warnings and hints. Job validation passed; no production job data changed.
+- Static build: eight informational/error routes, 19 files, 62,418 bytes; no public directory or job listing payload added. Vite reported an existing dependency-level unused-import warning.
+- Added microdata, explicit HTML facts, richer apply-link discovery, same-job application verification, and bounded robots retry/redirect handling. Tests cover duplicate protection, contradictory records, hidden forms, untrusted tenants, and blocked sources.
+- Test sources are synthetic fixtures, not a live Zycus/SenseHQ response. A blocked or unverified robots policy is still a hard stop. JavaScript-only rendering is intentionally unsupported; no untrusted remote scripts run inside the credential-bearing runner.
+- No new packages, paid APIs, workflow schedule changes or production release. Separate owner authorization remains required for main.

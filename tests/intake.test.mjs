@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { Hold, Closed, safeUrl, publicV4, robotsAllows } from '../scripts/intake/network.ts'
+import { Hold, Closed, safeUrl, publicV4, robotsAllows, readRobots } from '../scripts/intake/network.ts'
 import {
   belongs,
   officialUrl,
@@ -679,4 +679,150 @@ test('private catalog search and share emits only the specific site link', async
   await m.process(m.msg('/close ' + j.id))
   await m.process(m.msg('/share ' + j.id))
   assert.match(m.sent.at(-1).text, /closed or expired/)
+})
+
+test('microdata posting with explicit schema properties and accessible apply button', async () => {
+  const html = `<article itemscope itemtype="https://schema.org/JobPosting">
+    <h1 itemprop="title">Software Developer Trainee</h1>
+    <meta itemprop="identifier" content="R-731">
+    <div itemprop="hiringOrganization" itemscope itemtype="https://schema.org/Organization">
+      <span itemprop="name">Example Company</span>
+    </div>
+    <div itemprop="jobLocation" itemscope itemtype="https://schema.org/Place">
+      <div itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
+        <span itemprop="addressLocality">Hyderabad</span><meta itemprop="addressCountry" content="IN">
+      </div>
+    </div>
+    <time itemprop="validThrough" datetime="2026-12-30">30 December 2026</time>
+    <p itemprop="description">Experience: 0–1 years</p>
+    <button data-href="r-731/apply" aria-label="Apply now"></button>
+    </article>`
+  const j = await extractOfficial(url, owners, mockReader({ [url]: page(url, html) }), now)
+  assert.equal(j.applyUrl, apply)
+  assert.equal(j.reqId, 'R-731')
+  assert.equal(j.deadline, '2026-12-30')
+})
+
+const plainDetails = `<h1>Software Developer Trainee</h1>
+<p>Company: Example Company</p><p>Requisition ID: R-731</p>
+<p>Location: Hyderabad, India</p><p>Application deadline: 30 December 2026</p>
+<p>Required skills: Python, SQL</p><p>Experience: 0–1 years</p>`
+test('explicit plain HTML job details from trusted employer and job-specific form', async () => {
+  const r = mockReader({
+    [url]: page(url, plainDetails + '<a href="' + apply + '">Join us now</a>'),
+    [apply]: page(apply, plainDetails + form),
+  })
+  const j = await extractOfficial(url, owners, r, now)
+  assert.deepEqual(j.requiredSkills, ['Python', 'SQL'])
+  assert.deepEqual(j.locations, ['Hyderabad'])
+  assert.equal(j.applyUrl, apply)
+})
+test('plain HTML missing explicit India or conflicting company held; hidden link ignored', async () => {
+  for (const body of [
+    plainDetails.replace('Hyderabad, India', 'Hyderabad'),
+    plainDetails + '<p>Company: Other Company</p>',
+    plainDetails + '<p>Country: India</p><p>Country: Canada</p>',
+    plainDetails + '<h1>Other Job</h1>',
+  ]) {
+    await assert.rejects(
+      extractOfficial(url, owners, mockReader({ [url]: page(url, body + form) }), now),
+      /ambiguous-or-missing-jobposting/,
+    )
+  }
+  await assert.rejects(
+    extractOfficial(
+      url,
+      owners,
+      mockReader({
+        [url]: page(
+          url,
+          plainDetails + '<div hidden>' + form + '<a href="' + apply + '">Apply</a></div>',
+        ),
+      }),
+      now,
+    ),
+    /unconfirmed-application-form/,
+  )
+})
+test('matching application heading cannot override contradictory structured metadata', async () => {
+  const other = { ...posting, identifier: { value: 'R-7312' } }
+  await assert.rejects(
+    extractOfficial(
+      url,
+      owners,
+      mockReader({
+        [apply]: page(apply, jd(other, plainDetails + form)),
+      }),
+      now,
+    ),
+    /unconfirmed-application-form/,
+  )
+})
+test('unlabelled job-path link from aggregator is discovered, not automatically trusted', async () => {
+  const tenant = 'https://example.sensehq.com/careers/jobs/57729'
+  const r = mockReader({
+    [article]: page(article, '<a href="' + tenant + '">Software Developer</a>'),
+    [tenant]: page(tenant, '<h1>Careers</h1>'),
+  })
+  const out = await discover([article], {}, r, now)
+  assert.ok(r.calls.includes(tenant))
+  assert.equal(out.jobs.length, 0)
+  assert.ok(out.held.some((x) => x.candidate === tenant))
+})
+test('blocked SenseHQ-style link is held with candidate, never fetched through alternate route', async () => {
+  const tenant = 'https://example.sensehq.com/careers/jobs/57729'
+  const calls = []
+  const out = await discover(
+    [tenant],
+    {},
+    async (u) => {
+      calls.push(u)
+      throw new Hold('robots-unavailable')
+    },
+    now,
+  )
+  assert.deepEqual(calls, [tenant])
+  assert.deepEqual(out.jobs, [])
+  assert.deepEqual(out.held, [{ reason: 'robots-unavailable', candidate: tenant }])
+})
+
+test('robots fetch retries transient error once and follows safe same-origin redirect', async () => {
+  const calls = []
+  const origin = 'https://example.com'
+  const rules = await readRobots(
+    origin,
+    async (u) => {
+      calls.push(u.href)
+      if (calls.length === 1) return page(u.href, '', 503, 'text/plain')
+      if (calls.length === 2) return { ...page(u.href, '', 301), location: '/rules.txt' }
+      return page(u.href, 'User-agent: *\nDisallow: /private', 200, 'text/plain')
+    },
+    async () => {},
+  )
+  assert.deepEqual(calls, [origin + '/robots.txt', origin + '/robots.txt', origin + '/rules.txt'])
+  assert.equal(robotsAllows(rules, '/private'), false)
+})
+test('robots access denial, login HTML and cross-origin redirects fail closed', async () => {
+  for (const r of [
+    page('https://example.com/robots.txt', '', 403),
+    page('https://example.com/robots.txt', '<html>Login</html>', 200, 'text/html'),
+    {
+      ...page('https://example.com/robots.txt', '', 301),
+      location: 'https://other.example.com/robots.txt',
+    },
+  ]) {
+    let count = 0
+    await assert.rejects(
+      readRobots(
+        'https://example.com',
+        async () => {
+          count++
+          return r
+        },
+        async () => {},
+      ),
+      /robots-unavailable/,
+    )
+    assert.equal(count, 1)
+  }
 })

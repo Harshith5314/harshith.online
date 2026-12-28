@@ -174,6 +174,47 @@ export function robotsAllows(text: string, path: string) {
     .sort((a, b) => b.pattern.length - a.pattern.length || Number(b.allow) - Number(a.allow))
   return rules[0]?.allow ?? true
 }
+// Same-origin robots redirects and one retry for transient server/network failure.
+export async function readRobots(origin: string, fetchRaw = raw, pause = nap): Promise<string> {
+  let u = new URL('/robots.txt', origin)
+  let retried = false
+  for (let i = 0; i < 5; i++) {
+    let r: Awaited<ReturnType<typeof raw>>
+    try {
+      r = await fetchRaw(u, 128000)
+    } catch (e) {
+      if (
+        retried ||
+        !(e instanceof Hold) ||
+        !['network-or-tls-failed', 'dns-unavailable', 'response-failed'].includes(e.code)
+      )
+        throw e
+      retried = true
+      await pause(1000)
+      continue
+    }
+    if (r.status === 404 || r.status === 410) return ''
+    if ([301, 302, 303, 307, 308].includes(r.status) && r.location) {
+      const next = safeUrl(new URL(r.location, u).href)
+      if (next.origin !== origin) throw new Hold('robots-unavailable')
+      u = next
+      continue
+    }
+    if ([500, 502, 503, 504].includes(r.status) && !retried) {
+      retried = true
+      await pause(1000)
+      continue
+    }
+    if (
+      r.status === 200 &&
+      /^(?:text\/plain)(?:;|$)/i.test(r.contentType) &&
+      !/<html|captcha|access denied|<!doctype/i.test(r.body.slice(0, 400))
+    )
+      return r.body
+    throw new Hold('robots-unavailable')
+  }
+  throw new Hold('robots-unavailable')
+}
 export function createReader(): Reader {
   const robots = new Map<string, string>()
   let count = 0
@@ -182,11 +223,7 @@ export function createReader(): Reader {
     for (let i = 0; i <= 4; i++) {
       if (++count > 150) throw new Hold('request-budget-exceeded')
       if (!robots.has(u.origin)) {
-        const r = await raw(new URL('/robots.txt', u.origin), 128000)
-        if (r.status === 404 || r.status === 410) robots.set(u.origin, '')
-        else if (r.status === 200 && !/<html|captcha|access denied/i.test(r.body.slice(0, 400)))
-          robots.set(u.origin, r.body)
-        else throw new Hold('robots-unavailable')
+        robots.set(u.origin, await readRobots(u.origin))
       }
       if (!robotsAllows(robots.get(u.origin)!, u.pathname + u.search))
         throw new Hold('robots-disallowed')

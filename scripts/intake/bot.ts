@@ -210,11 +210,16 @@ function userMessage(code: string) {
     'duplicate-job': 'This job is already listed (or archived); it was not duplicated.',
     'official-posting-closed': 'The official posting is closed or expired.',
     'unconfirmed-application-form': 'Could not confirm an open, job-specific application form.',
+    'robots-unavailable':
+      'Could not verify this site’s robots.txt after bounded checks. Open the job manually or share an alternate official careers URL; not published.',
+    'robots-disallowed':
+      'The site disallows automated access to this path. Share an alternate official careers URL or review manually; not published.',
     'access-challenge':
       'The page presented an access challenge. Review it manually; the bot will not bypass it.',
     'missing-role-id-or-india-location':
       'Missing a reliable title, requisition ID or verified India location.',
-    'ambiguous-or-missing-jobposting': 'No unambiguous structured JobPosting was found.',
+    'ambiguous-or-missing-jobposting':
+      'No unambiguous job record was found in structured metadata or explicit page details. Share the official job detail URL.',
     'no-official-application-link-found':
       'No official application link was identified. Share the official job URL directly.',
     'invalid-employer-prefix': 'Use a reviewed HTTPS prefix ending in /, without parameters.',

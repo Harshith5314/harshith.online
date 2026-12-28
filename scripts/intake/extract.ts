@@ -109,13 +109,23 @@ function* walk(root: DOM.Node): Generator<DOM.Node> {
 }
 const attr = (n: DOM.Node, key: string) =>
   'attrs' in n ? n.attrs.find((a) => a.name === key)?.value || '' : ''
+function hidden(n: DOM.Node) {
+  return (
+    ['script', 'style', 'noscript', 'template', 'head', 'svg'].includes(n.nodeName) ||
+    ('attrs' in n &&
+      (n.attrs.some((a) => a.name === 'hidden') ||
+        attr(n, 'aria-hidden') === 'true' ||
+        /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b/i.test(attr(n, 'style'))))
+  )
+}
+function* visibleWalk(root: DOM.Node): Generator<DOM.Node> {
+  if (hidden(root)) return
+  yield root
+  if ('childNodes' in root) for (const child of root.childNodes) yield* visibleWalk(child)
+}
 function visible(n: DOM.Node): string {
   if (n.nodeName === '#text') return 'value' in n ? n.value : ''
-  if (
-    ['script', 'style', 'noscript', 'template', 'head', 'svg'].includes(n.nodeName) ||
-    ('attrs' in n && (n.attrs.some((a) => a.name === 'hidden') || attr(n, 'aria-hidden') === 'true'))
-  )
-    return ''
+  if (hidden(n)) return ''
   if (!('childNodes' in n)) return ''
   const parts = n.childNodes.map(visible).join('')
   return [
@@ -155,6 +165,45 @@ function collectLd(value: unknown, found: Obj[], depth = 0) {
     if (o.mainEntity) collectLd(o.mainEntity, found, depth + 1)
   }
 }
+// Interpret schema.org microdata without executing scripts or trusting arbitrary data attributes.
+const scope = (n: DOM.Node) => 'attrs' in n && n.attrs.some((a) => a.name === 'itemscope')
+const schemaType = (n: DOM.Node) =>
+  attr(n, 'itemtype')
+    .split(/\s+/)
+    .find((x) => /^https?:\/\/schema\.org\/[A-Za-z]+$/.test(x))
+    ?.split('/')
+    .pop()
+function microdata(n: DOM.Node, base: string, depth = 0): Obj {
+  if (depth > 8) return {}
+  const data: Obj = { '@type': schemaType(n) }
+  function visit(child: DOM.Node) {
+    if (hidden(child)) return
+    const keys = attr(child, 'itemprop')
+      .split(/\s+/)
+      .filter((k) => /^[A-Za-z][A-Za-z0-9]*$/.test(k) && !['constructor', 'prototype'].includes(k))
+    const nested = scope(child)
+    let value: unknown = nested
+      ? microdata(child, base, depth + 1)
+      : attr(child, 'content') ||
+        attr(child, 'datetime') ||
+        attr(child, 'value') ||
+        visible(child).trim()
+    if (!nested && ['a', 'link'].includes(child.nodeName) && attr(child, 'href')) {
+      try {
+        value = new URL(attr(child, 'href'), base).href
+      } catch {
+        return
+      }
+    }
+    for (const k of keys) {
+      if (Object.hasOwn(data, k)) data[k] = [...arr(data[k]), value]
+      else data[k] = value
+    }
+    if (!nested && 'childNodes' in child) for (const c of child.childNodes) visit(c)
+  }
+  if ('childNodes' in n) for (const c of n.childNodes) visit(c)
+  return data
+}
 export interface Link {
   url: string
   label: string
@@ -163,6 +212,7 @@ export interface Link {
 export function parsePage(p: Page) {
   const tree = parse(p.body),
     ld: Obj[] = [],
+    micro: Obj[] = [],
     links: Link[] = [],
     headings: string[] = []
   let applyForm = false
@@ -174,28 +224,25 @@ export function parsePage(p: Page) {
         collectLd(JSON.parse(value), ld)
       } catch {}
     }
-    if (n.nodeName === 'a' && attr(n, 'href')) {
+  }
+  for (const n of visibleWalk(tree)) {
+    if (scope(n) && schemaType(n) === 'JobPosting') micro.push(microdata(n, p.url))
+    const target =
+      n.nodeName === 'a' ? attr(n, 'href') : n.nodeName === 'button' ? attr(n, 'data-href') : ''
+    if (target) {
       try {
-        const url = safeUrl(new URL(attr(n, 'href'), p.url).href).href
-        const label = clean(visible(n), 100)
+        const url = safeUrl(new URL(target, p.url).href).href
+        const label = clean(visible(n) || attr(n, 'aria-label') || attr(n, 'title'), 100)
         const applies =
-          /\b(?:apply(?:\s+(?:now|here|for|online))?|application(?:\s+form)?|register(?:\s+now)?)\b/i.test(
+          /\b(?:apply(?:\s+(?:now|here|for|online))?|application(?:\s+form)?|register(?:\s+now)?|join(?:\s+us)?\s+(?:now|here)|submit\s+(?:your\s+)?application)\b/i.test(
             label,
           ) || /\/apply(?:\/|$)/i.test(new URL(url).pathname)
         links.push({ url, label, applies })
       } catch {}
     }
-    if (n.nodeName === 'h1' || n.nodeName === 'title')
-      headings.push(
-        clean(
-          n.nodeName === 'title' && 'childNodes' in n
-            ? n.childNodes.map((x) => ('value' in x ? x.value : '')).join('')
-            : visible(n),
-          180,
-        ),
-      )
+    if (n.nodeName === 'h1') headings.push(clean(visible(n), 180))
     if (n.nodeName === 'form') {
-      const fields = [...walk(n)]
+      const fields = [...visibleWalk(n)]
       if (
         fields.some((x) => x.nodeName === 'input' && /^(?:email|file|tel)$/.test(attr(x, 'type'))) &&
         fields.some((x) => /\b(?:apply|submit application|resume|cv)\b/i.test(clean(visible(x), 120)))
@@ -207,7 +254,13 @@ export function parsePage(p: Page) {
     .replace(/\r/g, '')
     .replace(/[ \t]+/g, ' ')
     .slice(0, 200000)
-  const title = headings.join(' ')
+  const pageTitle = [...walk(tree)]
+    .filter((n) => n.nodeName === 'title')
+    .map((n) =>
+      'childNodes' in n ? n.childNodes.map((x) => ('value' in x ? x.value : '')).join('') : '',
+    )
+    .join(' ')
+  const title = pageTitle + ' ' + headings.join(' ')
   const challenge =
     /\b(?:verify (?:you are|you're) (?:a )?human|checking your browser|security check|access denied|captcha|just a moment|enable javascript and cookies)\b/i.test(
       title + ' ' + text.slice(0, 1500),
@@ -216,7 +269,7 @@ export function parsePage(p: Page) {
     /\b(?:this (?:job|position|posting|opportunity) (?:is|has been) (?:closed|expired|filled|removed|no longer available)|(?:job|position|posting) no longer available|no longer accepting applications|applications (?:are|have) closed)\b/i.test(
       title + ' ' + text.slice(0, 12000),
     )
-  return { ld, links, headings, text, challenge, closed, applyForm }
+  return { ld: ld.length ? ld : micro, links, headings, pageTitle, text, challenge, closed, applyForm }
 }
 const lines = (s: string) =>
   s
@@ -325,6 +378,7 @@ function identifier(post: Obj) {
 function sameRecord(a: Obj, b: Obj) {
   return (
     !!identifier(a) &&
+    locationStrings(a).india === locationStrings(b).india &&
     identifier(a) === identifier(b) &&
     eq(a.title, b.title) &&
     eq(obj(a.hiringOrganization).name, obj(b.hiringOrganization).name) &&
@@ -508,9 +562,46 @@ function record(src: Source, owner: { id: string; company: string; prefix: strin
   if (!state(j, now).active) throw new Closed()
   return j
 }
+function visiblePosting(parsed: ReturnType<typeof parsePage>): Obj[] {
+  if (parsed.ld.length) return parsed.ld
+  // No inference from URL, city name, page title, or intermediary claims.
+  const one = (re: RegExp) => {
+    const found = unique(lines(parsed.text).map((row) => row.match(re)?.[1]?.trim() || ''))
+    return found.length === 1 ? found[0] : ''
+  }
+  const company = one(/^(?:company|employer|hiring organization)\s*[:–-]\s*(.+)$/i)
+  const reqId = one(
+    /^(?:job|requisition|posting|position)\s*(?:id|number|reference|code)\s*[:–-]\s*(.+)$/i,
+  )
+  const location = one(/^(?:job location|location|work location)\s*[:–-]\s*(.+)$/i)
+  const countries = unique(lines(parsed.text).map((row) => row.match(/^country\s*[:–-]\s*(.+)$/i)?.[1]?.trim() || ''))
+  const country = countries[0] || ''
+  const inLocation = /,\s*India$/i.test(location)
+  if (
+    !company ||
+    !/^[\w.-]{1,100}$/.test(reqId) ||
+    unique(parsed.headings).length !== 1 ||
+    !location ||
+    countries.length > 1 ||
+    (!inLocation && !/^(?:india|in|ind)$/i.test(country)) ||
+    (country && !/^(?:india|in|ind)$/i.test(country))
+  )
+    return []
+  return [
+    {
+      '@type': 'JobPosting',
+      title: parsed.headings[0],
+      identifier: reqId,
+      hiringOrganization: { name: company },
+      jobLocation: {
+        address: { addressLocality: location.replace(/,\s*India$/i, ''), addressCountry: 'IN' },
+      },
+    },
+  ]
+}
 function matchPosting(posts: Obj[], owner: { company: string }) {
   const matches = posts.filter((p) => eq(obj(p.hiringOrganization).name, owner.company))
-  if (matches.length !== 1) throw new Hold('ambiguous-or-missing-jobposting')
+  if (posts.length !== 1 || matches.length !== 1) throw new Hold('ambiguous-or-missing-jobposting')
   return matches[0]
 }
 async function generic(
@@ -520,7 +611,7 @@ async function generic(
   now: number,
 ): Promise<Job> {
   const parsed = validPage(p),
-    post = matchPosting(parsed.ld, owner),
+    post = matchPosting(visiblePosting(parsed), owner),
     loc = locationStrings(post)
   const role = clean(post.title, 140),
     reqId = identifier(post)
@@ -539,16 +630,11 @@ async function generic(
       const q = await reader(url)
       if (!belongs(q.url, owner.prefix)) continue
       const detail = validPage(q)
-      const same = detail.ld.some((x) => sameRecord(post, x))
+      const details = visiblePosting(detail)
+      const same = details.length === 1 && sameRecord(post, details[0])
       // A matching official posting plus an actual application form, not a general career page.
       if (same && detail.applyForm) applyUrl = q.url
-      else if (
-        detail.applyForm &&
-        norm(detail.headings.join(' ')).includes(norm(role)) &&
-        detail.text.includes(reqId) &&
-        loc.locations.every((x) => norm(detail.text).includes(norm(x)))
-      )
-        applyUrl = q.url
+
     } catch (e) {
       if (e instanceof Closed) continue
     }
@@ -663,7 +749,7 @@ async function ats(
     atsRef(apply)?.id !== ref.id
   )
     throw new Hold('ats-url-mismatch')
-  if (!parsed.headings.some((h) => norm(h).includes(norm(role))) && !ld)
+  if (![...parsed.headings, parsed.pageTitle].some((h) => norm(h).includes(norm(role))) && !ld)
     throw new Hold('ats-role-mismatch')
   const formPage = apply === p.url ? p : await reader(apply)
   if (!belongs(formPage.url, owner.prefix) || atsRef(formPage.url)?.id !== ref.id)
@@ -721,6 +807,16 @@ export function extractUrls(text: string, hidden: string[] = []) {
     5,
   )
 }
+function jobPath(value: string) {
+  try {
+    const u = officialUrl(value)
+    return /\/(?:jobs?|careers?|positions?|vacancies|requisitions?)\/(?:[^/]+\/){0,3}[^/]+\/?$/i.test(
+      u.pathname,
+    )
+  } catch {
+    return false
+  }
+}
 export type Discovery = {
   jobs: Job[]
   held: { reason: string; candidate?: string; company?: string; suggestedPrefix?: string }[]
@@ -752,7 +848,11 @@ export async function discover(
         continue
       }
       const parsed = validPage(p)
-      if (parsed.ld.some((x) => typeIs(x, 'JobPosting')) || supported.test(new URL(p.url).hostname)) {
+      if (
+        parsed.ld.some((x) => typeIs(x, 'JobPosting')) ||
+        supported.test(new URL(p.url).hostname) ||
+        jobPath(p.url)
+      ) {
         try {
           const ref = atsRef(p.url),
             u = officialUrl(p.url)
@@ -772,7 +872,7 @@ export async function discover(
       }
       if (depth < 2) {
         const ranked = parsed.links
-          .filter((l) => employerFor(l.url, owners) || l.applies || !!atsRef(l.url))
+          .filter((l) => employerFor(l.url, owners) || l.applies || !!atsRef(l.url) || jobPath(l.url))
           .sort(
             (a, b) =>
               Number(!!employerFor(b.url, owners)) - Number(!!employerFor(a.url, owners)) ||
@@ -787,7 +887,7 @@ export async function discover(
       }
     } catch (e) {
       let candidate: string | undefined
-      if (employerFor(url, owners) || atsRef(url))
+      if (employerFor(url, owners) || atsRef(url) || jobPath(url))
         try {
           candidate = officialUrl(url).href
         } catch {}
