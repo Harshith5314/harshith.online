@@ -1,6 +1,7 @@
 import type { Store, Telegram, Update } from './bot.ts'
 
 export const BATCH_SUBJECT = 'Publish hourly job intake batch'
+export const PUBLICATION_HOURS_IST = [0, 8, 9, 11, 12, 13, 15, 17, 18, 19, 20, 21, 22, 23] as const
 export const DAILY_CAP = 14
 export const MONTHLY_CAP = 434
 const ist = (ms: number) => new Date(ms + 330 * 60_000).toISOString()
@@ -8,7 +9,7 @@ export function quota(now: number, history: { time: number; subject: string }[])
   const stamp = ist(now),
     hour = Number(stamp.slice(11, 13))
   const commits = history.filter((c) => c.subject === BATCH_SUBJECT).map((c) => ist(c.time))
-  if (hour < 8 || hour > 21) return 'outside-publication-hours'
+  if (!PUBLICATION_HOURS_IST.some((slot) => slot === hour)) return 'outside-publication-hours'
   if (commits.some((s) => s.slice(0, 13) === stamp.slice(0, 13))) return 'hourly-build-limit'
   if (commits.filter((s) => s.slice(0, 10) === stamp.slice(0, 10)).length >= DAILY_CAP)
     return 'daily-build-limit'

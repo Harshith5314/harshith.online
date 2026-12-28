@@ -1,16 +1,39 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { BATCH_SUBJECT, quota, createBatch, runBatch } from '../scripts/intake/batch.ts'
+import { readFileSync } from 'node:fs'
+import { BATCH_SUBJECT, quota, createBatch, runBatch, PUBLICATION_HOURS_IST } from '../scripts/intake/batch.ts'
 const stamp = (s) => Date.parse(s)
 const event = (s, subject = BATCH_SUBJECT) => ({ time: stamp(s), subject })
-test('IST window allows fourteen hourly slots, including first and last, and blocks off-hours', () => {
-  for (let hour = 2; hour <= 15; hour++)
-    assert.equal(quota(stamp(`2026-12-28T${String(hour).padStart(2, '0')}:37:00Z`), []), null)
-  for (const hour of [1, 16, 23])
-    assert.equal(
-      quota(stamp(`2026-12-28T${String(hour).padStart(2, '0')}:37:00Z`), []),
-      'outside-publication-hours',
-    )
+test('IST custom schedule permits exactly the fourteen selected hours and blocks all others', () => {
+  const selected = [0, 8, 9, 11, 12, 13, 15, 17, 18, 19, 20, 21, 22, 23]
+  assert.deepEqual([...PUBLICATION_HOURS_IST], selected)
+  for (let hour = 0; hour < 24; hour++) {
+    const time = stamp('2026-12-28T00:00:00+05:30') + hour * 3600000
+    assert.equal(quota(time, []), selected.includes(hour) ? null : 'outside-publication-hours')
+    assert.equal(quota(time + 59 * 60000, []), selected.includes(hour) ? null : 'outside-publication-hours')
+  }
+})
+test('workflow UTC cron matches all selected IST slots and rechecks at 08:00', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/job-intake.yml', import.meta.url), 'utf8')
+  const crons = [...workflow.matchAll(/- cron: '([^']+)'/g)].map((match) => match[1])
+  const actual = crons.flatMap((cron) => {
+    const [minute, hours, ...rest] = cron.split(' ')
+    assert.equal(minute, '30')
+    assert.deepEqual(rest, ['*', '*', '*'])
+    return hours.split(',').flatMap((part) => {
+      const [first, last = first] = part.split('-').map(Number)
+      return Array.from({ length: last - first + 1 }, (_, i) => (first + i + 6) % 24)
+    })
+  }).sort((a, b) => a - b)
+  assert.deepEqual(actual, [...PUBLICATION_HOURS_IST])
+  assert.equal((workflow.match(/github\.event\.schedule == '30 2 \* \* \*'/g) || []).length, 2)
+})
+test('midnight slot belongs to the next IST calendar day and month', () => {
+  const history = [event('2026-12-31T17:30:00Z')]
+  assert.equal(quota(stamp('2026-12-31T18:30:00Z'), history), null)
+  history.push(event('2026-12-31T18:30:00Z'))
+  assert.equal(quota(stamp('2026-12-31T18:45:00Z'), history), 'hourly-build-limit')
+  assert.equal(quota(stamp('2026-12-31T19:30:00Z'), history), 'outside-publication-hours')
 })
 test('manual retries cannot use a second publication in an IST slot', () => {
   const h = [event('2026-12-28T02:37:00Z')]

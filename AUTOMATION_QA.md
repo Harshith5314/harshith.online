@@ -55,3 +55,9 @@ Do not activate or merge the feature branch until the owner completes and author
 - Added microdata, explicit HTML facts, richer apply-link discovery, same-job application verification, and bounded robots retry/redirect handling. Tests cover duplicate protection, contradictory records, hidden forms, untrusted tenants, and blocked sources.
 - Test sources are synthetic fixtures, not a live Zycus/SenseHQ response. A blocked or unverified robots policy is still a hard stop. JavaScript-only rendering is intentionally unsupported; no untrusted remote scripts run inside the credential-bearing runner.
 - No new packages, paid APIs, workflow schedule changes or production release. Separate owner authorization remains required for main.
+
+## Custom schedule (28 December 2026)
+
+- 73/73 automated tests passed, including exact UTC-to-IST cron mapping, all selected/off-hours, midnight rollover and unchanged daily/monthly quotas.
+- Astro check, job validation and static build passed (19 files, 62,418 bytes). Website content and Telegram configuration unchanged.
+- Production activation requires owner approval; live scheduled execution has not yet been verified.
