@@ -28,6 +28,8 @@ npm run preview
 Install Chromium once using `npx playwright install chromium` or set CHROME_PATH to a compatible executable. The test server uses the Cloudflare response headers. Production output is `dist/`.
 
 ```sh
+node tests/fixture-build.mjs
+node tests/individual-output.mjs
 npm run test:e2e
 node tests/intake-e2e.mjs
 python tests/output.py
