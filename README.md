@@ -1,32 +1,31 @@
-# Harshith.online
+# Harshith.online — jobs-only release
 
-An Astro static career and learning hub for Indian students and developers. Built with TypeScript, Tailwind and local browser tools. The name does not imply control of a DNS domain.
+A focused, static job board for Indian candidates: verified jobs, internships, filters, deadline status, details, saved jobs and direct employer applications. No accounts, database, runtime APIs, tracking or paid services.
 
-## Start
+The complete previous career hub (resources, guides, news, resume and browser tools) is preserved on `feature/student-hub`. This branch intentionally excludes those routes and their assets from the build. The homepage is the job board; `/jobs/` remains a compatible alias.
 
-Use Node 24 and npm. From this repository root run
+## Run locally
+
+Use Node 24 and npm:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL Astro prints. For a production preview run
+Open the URL printed by Astro. To check production:
 
 ```sh
 npm run check-jobs
-npm run validate-data
 npm run check
 npm test
 npm run build
 npm run preview
 ```
 
-Use HTTP on localhost or HTTPS. Do not open HTML files by double-clicking. Production output is in `dist/`. The preview command does not emulate Cloudflare response headers. The browser test server does.
-
 ## Check a release
 
-Install browser binaries once using `npx playwright install chromium` or set CHROME_PATH to a compatible local Chromium executable. Run the following after building.
+Install Chromium once using `npx playwright install chromium` or set CHROME_PATH to a compatible executable. The test server uses the Cloudflare response headers. Production output is `dist/`.
 
 ```sh
 npm run test:e2e
@@ -38,19 +37,8 @@ python tests/output.py
 npm run audit:mobile
 ```
 
-Browser artifacts are written to ignored `artifacts/`. The release accessibility run checks WCAG 2.0/2.1 AA at a 640 CSS-pixel layout viewport with DPR 2 (equivalent to a 1280-pixel desktop at 200% zoom), as well as Chromium installability in both root and nested builds. The fixture build copies source into an isolated temporary directory, uses synthetic job data and a nested URL, and leaves dist untouched. Never deploy the fixture directory. The Lighthouse runner uses Chrome debugging port 9322 locally. Run it on an idle machine. Move previous artifacts/audit aside before measuring a new release.
+Artifacts are ignored. Synthetic fixture jobs in `artifacts/fixture` must never be deployed. Remove old `artifacts/jobs-only-audit` before new Lighthouse runs.
 
-## Map
+## Content operations
 
-- src/data holds reviewed records and identity settings
-- src/content holds guides and news
-- src/components, layouts and pages implement accessible views
-- src/lib holds URL, date, storage, schema, filtering and conversion logic
-- src/scripts handles interactive browser features
-- public holds static icons, art, headers, theme initialization and service worker
-- scripts validates records and generates distribution metadata
-- tests contains unit tests, browser tests, Lighthouse and isolated examples
-- .agents/skills/add-job and AGENTS.md guide reviewed intake
-- .github/ISSUE_TEMPLATE contains public forms
-
-See [content editing](CONTENT_GUIDE.md), [deployment](DEPLOYMENT.md), [contributing](CONTRIBUTING.md) and [QA evidence](QA_REPORT.md).
+Edit `src/data/jobs.json` only after checking the official hiring page. See [content guide](CONTENT_GUIDE.md), [deployment](DEPLOYMENT.md), [contributing](CONTRIBUTING.md) and [QA](QA_REPORT.md). Unverified leads stay in pending-jobs.json. The release may legitimately have no active open jobs until sources are verified.

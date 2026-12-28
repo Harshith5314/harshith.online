@@ -33,27 +33,26 @@ try {
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'system')
     await page.emulateMedia({ colorScheme: 'light' })
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'system')
-    await page.locator('[data-dialog=finder]').click()
-    await page.locator('#query').fill('nonsense-unmatched-xyz')
-    assert.match(await page.locator('#results').textContent(), /No results/)
-    await page.keyboard.press('Escape')
+    await page.locator('[name=q]').fill('nonsense-unmatched-xyz')
+    await page.waitForFunction(
+      () => document.querySelector('#emptyTitle').textContent === 'No matching jobs',
+    )
   })
   await test('modal focus containment and restoration', async () => {
     await go(release.url)
-    await page.locator('[data-dialog=drawer]').click()
+    await page.locator('[data-dialog=facets]').click()
     for (let n = 0; n < 35; n++) {
       await page.keyboard.press('Tab')
-      // Chrome may focus browser chrome between wrapped tab cycles; body is not an interactive element.
       assert.ok(
         await page.evaluate(
           () =>
             document.activeElement === document.body ||
-            document.querySelector('#drawer').contains(document.activeElement),
+            document.querySelector('#facets').contains(document.activeElement),
         ),
       )
     }
     await page.keyboard.press('Escape')
-    assert.ok(await page.locator('[data-dialog=drawer]').evaluate((e) => e === document.activeElement))
+    assert.ok(await page.locator('[data-dialog=facets]').evaluate((e) => e === document.activeElement))
   })
   await test('expanded filters widths and route presets', async () => {
     const p = await browser.newPage({ viewport })
@@ -72,14 +71,12 @@ try {
       await p.locator('[data-dialog=facets]').click()
       for (const w of [320, 360, 390, 430, 768, 1024, 1440, 1920]) {
         await p.setViewportSize({ width: w, height: 844 })
-        const r = await p
-          .locator('#facets')
-          .evaluate((e) => ({
-            rect: e.getBoundingClientRect().toJSON(),
-            scroll: e.scrollWidth,
-            client: e.clientWidth,
-            v: innerWidth,
-          }))
+        const r = await p.locator('#facets').evaluate((e) => ({
+          rect: e.getBoundingClientRect().toJSON(),
+          scroll: e.scrollWidth,
+          client: e.clientWidth,
+          v: innerWidth,
+        }))
         assert.ok(
           r.rect.left >= 0 && r.rect.right <= r.v + 1 && r.scroll <= r.client + 2,
           JSON.stringify(r),
@@ -153,17 +150,29 @@ try {
         ks.includes('unrelated-cache')
       )
     }, old)
-    await go(release.url + 'tools/resume-builder/')
-    await page.locator('#example').click()
-    await page.locator('#saveDraft').click()
-    const data = await page.evaluate(() => ({
-      draft: localStorage.getItem('resume'),
-      saved: localStorage.getItem('saved'),
-    }))
-    assert.match(data.draft, /Alex Example/)
-    assert.ok(!data.saved?.includes('Alex Example'))
-    await page.locator('#delete').click()
-    assert.ok(!(await page.evaluate(() => localStorage.getItem('resume')))?.includes('Alex Example'))
+    const p = await browser.newPage({ viewport })
+    await p.clock.setFixedTime(new Date('2026-12-27T10:00Z'))
+    try {
+      await go(nested.url, p)
+      await p.locator('.job:visible .save').first().click()
+      await go(nested.url + 'saved/', p)
+      assert.equal(await p.locator('.job:visible').count(), 1)
+      const wait = p.waitForEvent('download')
+      await p.locator('#export').click()
+      const file = await (await wait).path()
+      assert.equal(JSON.parse(fs.readFileSync(file)).ids.length, 1)
+      await p.locator('.job:visible .save').click()
+      await p.setInputFiles('#import', file)
+      await p.waitForFunction(() => document.querySelector('#total').textContent === '1')
+      await p.setInputFiles('#import', {
+        name: 'bad.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from('{}'),
+      })
+      await p.waitForFunction(() => document.getElementById('notice').textContent.includes('Invalid'))
+    } finally {
+      await p.close()
+    }
   })
 } finally {
   await browser.close()

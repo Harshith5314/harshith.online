@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { validate } from '../src/lib/schema.ts'
 import { select } from '../src/lib/filter.ts'
 import { state, cutoff } from '../src/lib/time.ts'
-import { simple, analyze } from '../src/lib/utility.ts'
 import { parseKeys } from '../src/lib/storage.ts'
 import { base, examples, employer } from './fixtures/jobs.mjs'
 const now = Date.parse('2026-12-27T12:00Z'),
@@ -71,17 +70,6 @@ test('imports', () => {
   assert.throws(() => parseKeys([1], new Set()))
   assert.deepEqual(parseKeys(['a', 'a', 'b'], new Set(['a'])), ['a'])
 })
-test('csv safety', () => assert.equal(simple('csv', '[{"x":"=1+2"}]'), '"x"\r\n"\'=1+2"'))
-test('wrong csv', () => assert.throws(() => simple('csv', '{}')))
-test('json', () => assert.equal(simple('json', '[1]'), '[\n  1\n]'))
-for (const key of ['base64', 'url'])
-  test(key, () => assert.equal(simple(key, simple(key, 'హలో!'), true), 'హలో!'))
-test('epoch', () => assert.match(simple('timestamp', '0'), /1970/))
-test('color', () => assert.equal(simple('color', 'rgb(1, 2, 3)'), '#010203'))
-test('grapheme', () => assert.match(simple('count', '👨‍👩‍👦'), /1 characters/))
-test('match', () => assert.match(analyze('Python', 'Python SQL'), /50%/))
-test('empty', () => assert.throws(() => analyze('A', '')))
-
 test('search every supported field case-insensitively', () => {
   for (const term of [
     'software engineering',
@@ -140,3 +128,6 @@ test('exact cutoff across New York DST boundary', () => {
   assert.equal(state(job, midnight).active, false)
   assert.equal(state(job, midnight + 1).active, false)
 })
+
+test('job board route name cannot be reused as a slug', () =>
+  assert.throws(() => validate([{ ...base, slug: 'jobs' }], employer, now), /Reserved route/))

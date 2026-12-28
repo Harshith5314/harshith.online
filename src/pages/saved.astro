@@ -1,32 +1,25 @@
 ---
 import Layout from '../layouts/Layout.astro'
 import Job from '../components/Job.astro'
-import Cards from '../components/Cards.astro'
-import { jobs, guides, news } from '../lib/catalog'
-import Save from '../components/Save.astro'
+import { jobs } from '../lib/catalog'
 import { href } from '../lib/links'
 ---
 
-<Layout title="Saved" noindex
-  ><h1>Saved items</h1><p>
-    Stored in this browser only. Export includes bookmark IDs, never resume data.
-  </p>
-  <div class="row wrapline">
-    <button id="export" class="outline">Export bookmarks</button><label
-      >Import JSON <input id="import" type="file" accept=".json" /></label
-    ><button id="clear">Clear local data</button>
+<Layout title="Saved jobs" noindex>
+  <h1>Saved jobs</h1>
+  <p>Your bookmarks are stored in this browser.</p>
+  <div class="row wrapline bookmark-controls">
+    <button id="export" class="outline">Export bookmarks</button>
+    <label>Import JSON <input id="import" type="file" accept=".json" /></label>
+    <button id="clear" class="outline">Clear saved data</button>
   </div>
-  <p id="savedEmpty">Tap a bookmark to keep an item here.</p>
-  {jobs.map((j) => <Job job={j} saved />)}<Cards mode="resources" saved /><Cards mode="tools" saved />
-  {
-    [...guides, ...news].map((p) => (
-      <article hidden class="panel row" data-saved-card={'p:' + p.id}>
-        <>
-          <a href={href((p.collection === 'guides' ? 'learn/' : 'news/') + p.id)}>{p.data.title}</a>
-          <Save id={'p:' + p.id} title={p.data.title} />
-        </>
-      </article>
-    ))
-  }
-  <h2>Recently viewed roles</h2><div id="recent"></div><script src="../scripts/jobs.ts"></script></Layout
->
+  <div id="savedEmpty" class="panel empty">
+    <strong>No saved jobs yet</strong>
+    <p>Bookmark a job to come back to it later.</p>
+    <a href={href()}>Browse jobs →</a>
+  </div>
+  {jobs.map((j) => <Job job={j} saved />)}
+  <h2>Recently viewed roles</h2>
+  <div id="recent"></div>
+  <script src="../scripts/jobs.ts"></script>
+</Layout>

@@ -1,22 +1,8 @@
 ---
-import {
-  CodeXml,
-  Menu,
-  SunMoon,
-  Search,
-  Bookmark,
-  House,
-  BriefcaseBusiness,
-  LibraryBig,
-  Boxes,
-  BookOpen,
-  Newspaper,
-  X,
-  PanelLeft,
-} from 'lucide-astro'
+import { BriefcaseBusiness, SunMoon, Bookmark } from 'lucide-astro'
 import config from '../data/site.json'
 import social from '../data/socials.json'
-import { searchIndex, info, boards, jobPath } from '../lib/catalog'
+import { info, jobs } from '../lib/catalog'
 import { base, href } from '../lib/links'
 import '../style.css'
 interface Props {
@@ -27,24 +13,9 @@ interface Props {
 }
 const { title, desc = config.description, schema, noindex } = Astro.props
 const path = Astro.url.pathname.slice(base.length).replace(/\/$/, '')
-const [key] = path.split('/')
-const canonical = new URL(Astro.url.pathname, Astro.site).href
 const origin = new URL(base, Astro.site).href
-const nav = [
-  ['', 'Home', House],
-  ['jobs', 'Jobs', BriefcaseBusiness],
-  ['resources', 'Resources', LibraryBig],
-  ['tools', 'Tools', Boxes],
-  ['learn', 'Learn', BookOpen],
-  ['news', 'News', Newspaper],
-  ['saved', 'Saved', Bookmark],
-] as const
-const parent = nav.find(([p]) => p === key)
-const crumbs = [
-  ['Home', origin],
-  ...(path.includes('/') && parent ? [[parent[1], new URL(href(key), Astro.site).href]] : []),
-  [title, canonical],
-]
+const canonical = path === 'jobs' ? origin : new URL(Astro.url.pathname, Astro.site).href
+const onBoard = !path || path === 'jobs' || path.startsWith('jobs/')
 const schemas = [
   {
     '@type': 'WebSite',
@@ -52,50 +23,55 @@ const schemas = [
     url: origin,
     author: { '@type': 'Person', name: config.owner, url: social.instagram },
   },
-  ...(path
+  ...(path && path !== 'jobs'
     ? [
         {
           '@type': 'BreadcrumbList',
-          itemListElement: crumbs.map(([name, item], i) => ({
-            '@type': 'ListItem',
-            position: i + 1,
-            name,
-            item,
-          })),
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Jobs', item: origin },
+            { '@type': 'ListItem', position: 2, name: title, item: canonical },
+          ],
         },
       ]
     : []),
   ...(schema ? [schema] : []),
 ]
 const full = title + ' | ' + config.name
+const index = jobs.map((j) => ({
+  key: 'j:' + j.id,
+  name: j.role + ' · ' + j.company,
+  path: 'jobs/' + j.slug,
+  dates: {
+    deadline: j.deadline,
+    deadlineTimezone: j.deadlineTimezone,
+    status: j.status,
+    addedOn: j.addedOn,
+  },
+}))
 ---
 
 <!doctype html>
 <html lang="en-IN">
   <head>
-    <meta charset="utf-8" /><meta
-      name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover"
-    />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <script is:inline src={href('theme.js')}></script>
-    <title>{full}</title><meta name="description" content={desc} /><link
-      rel="canonical"
-      href={canonical}
-    />
-    <meta property="og:site_name" content={config.name} /><meta
-      property="og:type"
-      content={schema && 'headline' in schema ? 'article' : 'website'}
-    /><meta property="og:title" content={full} /><meta property="og:url" content={canonical} /><meta
-      property="og:description"
-      content={desc}
-    /><meta property="og:image" content={origin + 'icon512.png'} /><meta
-      name="twitter:card"
-      content="summary"
-    /><meta name="twitter:title" content={full} /><meta name="twitter:description" content={desc} />
-    <meta name="theme-color" content="#080C10" /><link rel="icon" href={href('icon192.png')} /><link
-      rel="manifest"
-      href={href('manifest.webmanifest')}
-    /><link rel="alternate" type="application/rss+xml" href={href('rss.xml')} />
+    <title>{full}</title>
+    <meta name="description" content={desc} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:site_name" content={config.name} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={full} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:image" content={origin + 'icon512.png'} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={full} />
+    <meta name="twitter:description" content={desc} />
+    <meta name="theme-color" content="#080C10" />
+    <link rel="icon" href={href('icon192.png')} />
+    <link rel="manifest" href={href('manifest.webmanifest')} />
+    <link rel="alternate" type="application/rss+xml" href={href('rss.xml')} />
     {noindex && <meta name="robots" content="noindex" />}
     {
       schemas.map((s) => (
@@ -110,109 +86,39 @@ const full = title + ' | ' + config.name
         />
       ))
     }
-  </head><body data-path={path}>
+  </head>
+  <body data-path={path} data-jobs={JSON.stringify(index)}>
     <a class="skip" href="#main">Skip to content</a>
     <header>
-      <div class="wrap row">
-        <button class="icon" aria-label="Open navigation" data-dialog="drawer"><Menu /></button>
-        <a class="logo row" href={base}
-          ><CodeXml size={27} /><span>{config.logo}<em>{config.suffix}</em></span></a
-        >
-        <nav class="top row" aria-label="Primary">
-          {
-            nav.slice(0, -1).map(([p, n]) => (
-              <a href={href(p)} aria-current={p === key ? 'page' : undefined}>
-                {n}
-              </a>
-            ))
-          }
+      <div class="wrap row header-inner">
+        <a class="logo row" href={base}>
+          <BriefcaseBusiness size={24} /><span>{config.logo}<em>{config.suffix}</em></span>
+        </a>
+        <nav class="row top" aria-label="Primary">
+          <a href={base} aria-current={onBoard ? 'page' : undefined}>Jobs</a>
+          <a class="row saved" href={href('saved')} aria-current={path === 'saved' ? 'page' : undefined}>
+            <Bookmark size={18} /><span>Saved</span><b id="total">0</b>
+          </a>
         </nav>
-        <button class="search row push" data-dialog="finder" aria-label="Search site"
-          ><Search size={18} /><span>Search</span><kbd>/</kbd></button
-        >
-        <button class="icon" id="theme" aria-label="Change theme"><SunMoon /></button>
-        <a class="row saved" href={href('saved')} aria-label="Saved items"
-          ><Bookmark size={19} />Saved <b id="total">0</b></a
-        >
+        <button class="icon" id="theme" aria-label="Change theme"><SunMoon size={21} /></button>
       </div>
     </header>
-    <nav class="bottom row" aria-label="Mobile">
+    <main class="wrap main" id="main">
       {
-        nav
-          .filter(([p]) => !['news', 'learn'].includes(p))
-          .map(([p, n, I]) => (
-            <a href={href(p)} aria-current={p === key ? 'page' : undefined}>
-              <I size={20} />
-              {n}
-            </a>
-          ))
-      }
-    </nav>
-    <dialog id="drawer" aria-label="Navigation">
-      <button class="icon close" aria-label="Close"><X /></button><h2>Explore</h2>{
-        nav.map(([p, n, I]) => (
-          <a class="row" href={href(p)}>
-            <I />
-            {n}
+        path && path !== 'jobs' && (
+          <a class="back" href={base}>
+            ← All jobs
           </a>
-        ))
-      }<h3>Opportunities</h3>{Object.entries(boards).map(([k, n]) => <a href={jobPath(k)}>{n}</a>)}<h3>
-        Community
-      </h3><a href={social.instagram}>Instagram</a>{
-        Object.entries(info).map(([p, n]) => <a href={href(p)}>{n}</a>)
-      }
-    </dialog>
-    <dialog id="finder" aria-label="Search">
-      <button class="icon close" aria-label="Close"><X /></button><input
-        id="query"
-        type="search"
-        placeholder="Search roles, guides and tools"
-        aria-label="Search site"
-      /><div id="results" data-items={JSON.stringify(searchIndex)}></div>
-    </dialog>
-    <div class="wrap shell">
-      {
-        key === 'jobs' && (
-          <aside id="rail">
-            <button class="row" aria-label="Toggle opportunities sidebar" aria-expanded="true">
-              <>
-                <PanelLeft />
-                <strong>Opportunities</strong>
-              </>
-            </button>
-            {Object.entries(boards).map(([k, n]) => (
-              <a href={jobPath(k)}>{n}</a>
-            ))}
-            <hr />
-            <>
-              <a href={href('tools/resume-builder')}>Resume builder</a>
-              <a href={href('tools/resume-analyzer')}>Resume analyzer</a>
-              <a href={href('submit')}>Submit a job</a>
-            </>
-          </aside>
         )
       }
-      <main id="main">
-        {
-          path && (
-            <nav class="crumb row" aria-label="Breadcrumb">
-              {crumbs.slice(0, -1).map(([n, u]) => (
-                <>
-                  <a href={new URL(u).pathname}>{n}</a> /{' '}
-                </>
-              ))}
-              <span>{title}</span>
-            </nav>
-          )
-        }
-        <slot />
-      </main>
-    </div>
+      <slot />
+    </main>
     <footer class="wrap">
       <div class="row wrapline">
-        {Object.entries(info).map(([p, n]) => <a href={href(p)}>{n}</a>)}<a href={href('rss.xml')}
-          >RSS</a>
-      </div><p>© {config.owner} · <a href={social.instagram}>{social.handle}</a></p>
+        {Object.entries(info).map(([p, n]) => <a href={href(p)}>{n}</a>)}
+        <a href={href('rss.xml')}>RSS</a>
+      </div>
+      <p>© {config.owner} · <a href={social.instagram}>{social.handle}</a></p>
     </footer>
     <div role="status" id="notice" hidden></div>
     <script src="../scripts/common.ts"></script>

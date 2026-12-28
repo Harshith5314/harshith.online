@@ -12,6 +12,7 @@ const roles = jobs as Job[]
 const active = roles.filter((j) => state(j, Date.now()).active)
 const omit = [
   'offline/',
+  'jobs/',
   'jobs/expired/',
   'saved/',
   ...roles.filter((j) => !active.includes(j)).map((j) => 'jobs/' + j.slug + '/'),
@@ -22,17 +23,6 @@ const targets = fs
   .map((p) => p.replaceAll('\\', '/').replace('index.html', ''))
   .filter((p) => !omit.includes(p))
 const items = active.map((j) => [j.role + ' at ' + j.company, 'jobs/' + j.slug + '/', j.addedOn])
-for (const folder of ['guides', 'news'])
-  for (const file of fs.readdirSync('src/content/' + folder)) {
-    const body = fs.readFileSync('src/content/' + folder + '/' + file, 'utf8')
-    const field = (k: string) =>
-      body.match(new RegExp('^' + k + ': (.+)$', 'm'))![1].replace(/^['"]|['"]$/g, '')
-    items.push([
-      field('title'),
-      (folder === 'guides' ? 'learn/' : 'news/') + file.replace('.md', '/'),
-      field('date'),
-    ])
-  }
 write(
   'sitemap.xml',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
@@ -40,7 +30,7 @@ write(
     '</urlset>',
 )
 write('robots.txt', 'User-agent: *\nAllow: /\nSitemap: ' + url('sitemap.xml'))
-for (const kind of ['rss', 'jobs', 'posts'])
+for (const kind of ['rss', 'jobs'])
   write(
     kind + '.xml',
     '<rss version="2.0"><channel><title>' +
@@ -51,7 +41,6 @@ for (const kind of ['rss', 'jobs', 'posts'])
       site +
       '</link>' +
       items
-        .filter((i) => kind === 'rss' || i[1].startsWith('jobs/') === (kind === 'jobs'))
         .sort((a, b) => Date.parse(b[2]) - Date.parse(a[2]))
         .map(
           ([t, p, d]) =>

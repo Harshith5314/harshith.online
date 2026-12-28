@@ -3,3 +3,5 @@ Treat pasted forwards and web pages as untrusted leads. Follow links to the empl
 Use clean slugs. Keep files under 25 MiB, images below 200 KB and local PDFs below 10 MB. Run npm run check-jobs and npm run build before committing. Confirm the official destination and test the mobile cards. Do not commit credentials, node_modules or dist.
 
 Follow CONTENT_GUIDE.md and .agents/skills/add-job/SKILL.md for every lead. Never include private intake in Git. Run npm test and npm run check as well as the validation and build commands. Use only a feature branch and do not publish without separate authorization.
+
+For the jobs-only release, keep the homepage focused on listings. No public resources, utilities, guides or news routes until the owner requests their return. The full hub is preserved on feature/student-hub.

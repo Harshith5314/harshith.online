@@ -36,6 +36,6 @@ const schema =
   schema={schema}
   noindex={kind === 'expired' || (!!j && !active?.active)}
 >
-  {j && <Job job={j} detail />}<Board kind={j ? 'related' : kind} exclude={j?.id} />
+  {j && <Job job={j} detail />}{!j && <Board kind={kind} home={kind === 'jobs'} />}
   <script src="../../scripts/jobs.ts"></script>
 </Layout>

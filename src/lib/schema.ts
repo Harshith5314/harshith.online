@@ -21,6 +21,7 @@ export const jobSchema = z
     slug: id.refine(
       (v) =>
         ![
+          'jobs',
           'today',
           'freshers',
           'internships',
@@ -145,35 +146,3 @@ export function validate(input: unknown, owners: Employers, now = Date.now()) {
       return j
     })
 }
-export const resource = z.object({
-  id,
-  title: text,
-  description: text,
-  category: text,
-  level: text,
-  updated: date,
-  tags: list,
-  format: text,
-  url: z.union([https, z.string().regex(/^(learn\/[\w-]+(#[\w-]+)?|files\/[\w-]+\.pdf)$/)]).nullable(),
-  keyword: text.optional(),
-  post: https.optional(),
-  thumbnail: z
-    .string()
-    .regex(/^images\/[\w-]+\.webp$/)
-    .optional(),
-})
-export const tool = z.object({
-  id,
-  title: text,
-  description: text,
-  best: text,
-  features: list.min(1),
-  alternatives: list,
-  categories: list.min(1),
-  checked: date,
-  url: https,
-  pricing: https,
-  limit: text,
-  tier: z.enum(['Free', 'Freemium', 'Trial', 'Paid']),
-  license: text.optional(),
-})

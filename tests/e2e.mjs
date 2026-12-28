@@ -48,15 +48,6 @@ async function screens(name) {
       for (const e of document.querySelectorAll('h1,h2,h3,button,a,summary'))
         if (e.offsetWidth && e.clientWidth && e.scrollWidth > e.clientWidth + 3)
           r.push(e.outerHTML.slice(0, 65))
-      const a = document.querySelector('.stick'),
-        n = document.querySelector('.bottom')
-      if (
-        a &&
-        n.offsetWidth &&
-        a.getBoundingClientRect().bottom > n.getBoundingClientRect().top + 2 &&
-        a.getBoundingClientRect().top < innerHeight
-      )
-        r.push('sticky overlap')
       return r
     })
     if (errors.length) failures.push(name + ' ' + w + ': ' + errors.join(','))
@@ -81,19 +72,13 @@ try {
   if (fixture) {
     await page.clock.setFixedTime(new Date('2026-12-27T10:00Z'))
     await test('nested fixture board', async () => {
-      await go('jobs/')
+      await go('')
       await screens('fixture-board')
       assert.equal(await page.locator('.job:visible').count(), 12)
       await click('#more')
       assert.equal(await page.locator('.job:visible').count(), 15)
-      await click('#view')
-      assert.ok(await page.locator('.gridview').count())
-      await go('jobs/?experience=fresher&batch=2026')
-      assert.ok(await page.locator('.gridview').count(), 'grid view persists after navigation')
+      await go('?experience=fresher&batch=2026')
       assert.equal(await page.locator('.job:visible').count(), 1)
-      await click('#view')
-      await page.reload()
-      assert.equal(await page.locator('.gridview').count(), 0, 'list view persists after reload')
       await click('[data-dialog=facets]')
       await click('input[value=Remote]')
       await click('.done')
@@ -131,134 +116,72 @@ try {
   } else {
     for (const [path, name] of [
       ['', 'home'],
-      ['jobs/', 'empty'],
-      ['resources/', 'resources'],
-      ['tools/', 'tools'],
-      ['tools/resume-builder/', 'resume'],
+      ['jobs/', 'board-alias'],
+      ['jobs/freshers/', 'freshers'],
+      ['saved/', 'saved'],
     ])
       await test(name, async () => {
         await go(path)
-        if (name === 'resume') {
-          await click('#example')
-          await page.evaluate(() => window.scrollTo(0, 0))
-        }
         await screens(name)
-        if (name === 'home' || name === 'empty' || name === 'resources') await axe(name)
+        await axe(name)
       })
-    await test('navigation, theme and search', async () => {
+    await test('jobs-only navigation, empty search and theme', async () => {
       await width(360)
       await go('')
-      await click('[data-dialog=drawer]')
-      assert.ok(await page.isVisible('#drawer'))
+      assert.deepEqual(
+        await page
+          .locator('header nav a')
+          .allTextContents()
+          .then((x) => x.map((v) => v.trim().replace(/\s+/g, ' '))),
+        ['Jobs', 'Saved0'],
+      )
+      assert.match(await page.locator('h1').textContent(), /Find your next job/)
+      assert.equal(
+        await page
+          .locator('a[href*="/resources/"],a[href*="/tools/"],a[href*="/learn/"],a[href*="/news/"]')
+          .count(),
+        0,
+      )
+      for (const path of ['resources/', 'tools/', 'learn/', 'news/'])
+        assert.equal((await page.goto(server.url + path)).status(), 404)
+      await go('')
+      await page.fill('[name=q]', 'nonsense-unmatched-xyz')
+      await page.waitForFunction(() => location.search.includes('nonsense-unmatched-xyz'))
+      assert.equal(await page.locator('#emptyTitle').textContent(), 'No matching jobs')
+      await click('#reset')
+      await page.waitForFunction(() => !location.search)
+      assert.equal(await page.locator('#emptyTitle').textContent(), 'No verified openings yet')
+      await click('[data-dialog=facets]')
+      assert.ok(await page.isVisible('#facets'))
       await page.keyboard.press('Escape')
-      assert.ok(await page.locator('[data-dialog=drawer]').evaluate((e) => e === document.activeElement))
-      await page.keyboard.press('/')
-      await page.fill('#query', 'Python')
-      assert.ok(await page.locator('#results a').count())
-      await page.keyboard.press('Escape')
+      assert.ok(await page.locator('[data-dialog=facets]').evaluate((e) => e === document.activeElement))
       await click('#theme')
       await click('#theme')
       await page.reload()
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'light')
       await axe('light')
       await click('#theme')
-    })
-    await test('bookmark persistence, import/export', async () => {
-      await go('resources/')
-      await page.selectOption('#category', 'DSA')
-      await click('.item:visible .save')
-      await go('tools/')
-      await click('.item .save')
-      await go('saved/')
-      await screens('saved')
-      assert.equal(await page.locator('.item:visible').count(), 2)
-      const wait = page.waitForEvent('download')
-      await click('#export')
-      const file = await (await wait).path()
-      assert.equal(JSON.parse(fs.readFileSync(file)).ids.length, 2)
-      await click('.item:visible .save')
-      await page.setInputFiles('#import', file)
-      await page.waitForFunction(() => document.querySelector('#total').textContent === '2')
-      await page.setInputFiles('#import', {
-        name: 'bad.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from('{}'),
-      })
-      await page.waitForFunction(() => document.getElementById('notice').textContent.includes('Invalid'))
-    })
-    await test('resume and PDF', async () => {
-      await go('tools/resume-builder/')
-      await click('#example')
-      await click('#saveDraft')
-      await click('#reset')
-      await click('#restore')
-      assert.match(await page.locator('#paper').textContent(), /Alex Example/)
-      const buffer = await page.pdf({ format: 'A4', preferCSSPageSize: true })
-      await click('#delete')
-      await go('tools/resume-analyzer/')
-      await page.setInputFiles('#pdf', { name: 'synthetic.pdf', mimeType: 'application/pdf', buffer })
-      await page.waitForFunction(
-        () => document.querySelector('#a').value.includes('Alex Example'),
-        null,
-        { timeout: 20000 },
-      )
-      await page.fill('#b', 'Python SQL')
-      await click('#run')
-      assert.match(await page.locator('#output').textContent(), /100%/)
-    })
-    for (const [key, expected] of Object.entries({
-      json: 'developer',
-      csv: 'Hyderabad',
-      base64: 'SGVs',
-      url: '%26',
-      timestamp: '2024-01-01',
-      regex: '123',
-      markdown: 'Study plan',
-      diff: 'Python',
-      count: '4 words',
-      qr: 'Download PNG',
-      color: 'rgb(88',
-      'keyword-matcher': '50%',
-      'resume-analyzer': '50%',
-    }))
-      await test(key, async () => {
-        await go('tools/' + key + '/')
-        await click('#example')
-        await click('#run')
-        await page.waitForFunction(
-          (v) => document.querySelector('#output').textContent.includes(v),
-          expected,
-          { timeout: 20000 },
+      await click('.more-categories summary')
+      for (const w of [320, 360, 390, 430, 680, 768, 1366]) {
+        await width(w)
+        assert.ok(
+          await page.locator('.category-menu').evaluate((el) => {
+            const r = el.getBoundingClientRect()
+            return (
+              r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth
+            )
+          }),
+          'category menu viewport ' + w,
         )
-        await click('#reset')
-        assert.equal(await page.locator('#output').textContent(), '')
-        await click('#run')
-        assert.match(await page.locator('#output').textContent(), /Check input/)
-      })
-    await test('regex execution timeout and retry', async () => {
-      await go('tools/regex/')
-      await page.fill('#a', 'a'.repeat(34) + '!')
-      await page.fill('#b', '(a+)+$')
-      await click('#run')
-      await page.waitForFunction(
-        () => document.querySelector('#output').textContent.includes('Pattern stopped'),
-        null,
-        { timeout: 20000 },
-      )
-      await click('#example')
-      await click('#run')
-      await page.waitForFunction(
-        () => document.querySelector('#output').textContent.includes('123'),
-        null,
-        { timeout: 20000 },
-      )
+      }
+      await width(360)
+      await click('.category-menu a[href*="remote"]')
+      assert.match(await page.locator('h1').textContent(), /Remote jobs/)
     })
     await test('404 and keyboard zoom', async () => {
-      const r = await page.goto(server.url + 'missing/')
-      assert.equal(r.status(), 404)
-      await click('[data-dialog=finder]')
-      await page.keyboard.press('Escape')
-      await go('')
+      assert.equal((await page.goto(server.url + 'missing/')).status(), 404)
+      await click('main .btn')
+      assert.match(await page.locator('h1').textContent(), /Find your next job/)
       await width(640)
       await page.evaluate(() => (document.body.style.zoom = '200%'))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

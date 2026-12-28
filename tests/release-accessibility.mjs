@@ -13,42 +13,22 @@ const axeScript = readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
 const routes = [
   ['', 'home'],
   ['jobs/', 'jobs'],
-  ['resources/', 'resources'],
-  ['resources/prep/', 'resource'],
-  ['tools/', 'ai-tools'],
-  ['tools/utilities/', 'utilities'],
-  ['tools/json/', 'json'],
-  ['tools/resume-builder/', 'resume'],
-  ['tools/resume-analyzer/', 'analyzer'],
-  ['tools/regex/', 'regex'],
-  ['tools/markdown/', 'markdown'],
-  ['learn/', 'learn'],
-  ['learn/two-pointers/', 'guide'],
-  ['news/', 'news'],
+  ['jobs/freshers/', 'freshers'],
+  ['jobs/experienced/', 'experienced'],
+  ['jobs/internships/', 'internships'],
+  ['jobs/remote/', 'remote'],
   ['saved/', 'saved'],
+  ['submit/', 'submit'],
 ]
 const fixtureRoutes = [
-  ['jobs/', 'fixture-board'],
+  ['', 'fixture-board'],
   ['jobs/example-role/', 'fixture-detail'],
 ]
-const screenshots = new Set([
-  'home',
-  'jobs',
-  'resources',
-  'json',
-  'resume',
-  'guide',
-  'fixture-board',
-  'fixture-detail',
-])
+const screenshots = new Set(['home', 'saved', 'fixture-board', 'fixture-detail'])
 async function scan(page, scheme, server, route, key) {
   await page.setViewportSize({ width: 640, height: 480 })
   const response = await page.goto(server.url + route, { waitUntil: 'load' })
   assert.equal(response.status(), 200)
-  if (key === 'resume') {
-    await page.locator('#example').click()
-    await page.evaluate(() => window.scrollTo(0, 0))
-  }
   await page.evaluate(axeScript)
   const violations = await page.evaluate(async () =>
     (
@@ -72,13 +52,6 @@ async function scan(page, scheme, server, route, key) {
       })
       .map((e) => e.textContent.trim().slice(0, 80)),
   }))
-  if (key === 'fixture-detail') {
-    const style = await page
-      .locator('.prose > a')
-      .first()
-      .evaluate((e) => getComputedStyle(e).textDecorationLine)
-    assert.ok(style.includes('underline'), 'Job resource link needs visible underline')
-  }
   if (key === 'home') {
     const palette = await page.evaluate(() => {
       const css = getComputedStyle(document.documentElement)

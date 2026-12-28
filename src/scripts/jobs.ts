@@ -45,15 +45,6 @@ function render() {
   const now = Date.now(),
     f = params(),
     active = jobs.filter((j) => state(j, now).active)
-  const stats = [
-    active.length,
-    new Set(active.map((j) => j.employerId)).size,
-    select(jobs, 'internships', new URLSearchParams(), now).length,
-    select(jobs, 'today', new URLSearchParams(), now).length,
-  ]
-  document.querySelectorAll('[data-stat]').forEach((e, i) => {
-    if (e.textContent !== String(stats[i])) e.textContent = String(stats[i])
-  })
   document.querySelectorAll<HTMLElement>('[data-job]').forEach((card) => {
     const j = map.get(card.dataset.job!)!,
       s = state(j, now)
@@ -73,7 +64,7 @@ function render() {
       list = board.querySelector<HTMLElement>('.results')!
     const cards = Array.from(list.querySelectorAll<HTMLElement>('[data-job]'))
     const entries = select(jobs, kind, f, now).filter((j) => cards.some((c) => c.dataset.job === j.id))
-    const shown = entries.slice(0, form ? limit : kind === 'latest' ? 6 : 3)
+    const shown = entries.slice(0, limit)
     const shownIds = new Set(shown.map((j) => j.id))
     const visible = cards.filter((c) => !c.hidden)
     const needsOrder = visible.map((c) => c.dataset.job).join('|') !== shown.map((j) => j.id).join('|')
@@ -86,7 +77,12 @@ function render() {
       const count = entries.length + ' results'
       if (id('matches').textContent !== count) id('matches').textContent = count
       id('more').hidden = shown.length >= entries.length
-      list.classList.toggle('gridview', read<string>('view', 'list') === 'grid')
+      id('reset').hidden = !f.size
+      const empty = active.length === 0 && kind === 'jobs' && !f.size
+      id('emptyTitle').textContent = empty ? 'No verified openings yet' : 'No matching jobs'
+      id('emptyText').textContent = empty
+        ? 'New openings will appear here after verification.'
+        : 'Try a different category or adjust your filters.'
       id('chips').replaceChildren()
       for (const [k, v] of f) {
         const b = document.createElement('button')
@@ -128,10 +124,6 @@ if (form) {
   }
   id('more').onclick = () => {
     limit += 12
-    render()
-  }
-  id('view').onclick = () => {
-    store('view', read<string>('view', 'list') === 'list' ? 'grid' : 'list')
     render()
   }
   const previous = read<string>('filters', '')

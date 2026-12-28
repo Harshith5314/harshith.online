@@ -1,7 +1,6 @@
 ---
 import type { Job } from '../lib/schema'
 import { href } from '../lib/links'
-import { resources } from '../lib/catalog'
 import { MapPin, BadgeCheck, ArrowUpRight, Share2 } from 'lucide-astro'
 import Save from './Save.astro'
 interface Props {
@@ -98,11 +97,6 @@ const pay =
               </div>
             ),
         )}
-        {resources
-          .filter((r) => j.preparationResources.includes(r.id))
-          .map((r) => (
-            <a href={href('resources/' + r.id)}>{r.title}</a>
-          ))}
         <div class="row wrapline">
           <>
             <a href={'https://wa.me/?text=' + url}>WhatsApp</a>

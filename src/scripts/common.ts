@@ -3,10 +3,10 @@ import { read, store, notice, parseKeys } from '../lib/storage'
 import { state, type Dates } from '../lib/time'
 const el = <T extends HTMLElement = HTMLElement>(s: string) => document.getElementById(s) as T
 const all = (s: string) => Array.from(document.querySelectorAll<HTMLElement>(s))
-const items: { name: string; path: string; text: string; key?: string; dates?: Dates }[] = JSON.parse(
-  el('results').dataset.items!,
+const items: { name: string; path: string; key: string; dates: Dates }[] = JSON.parse(
+  document.body.dataset.jobs!,
 )
-const known = new Set(items.flatMap((x) => (x.key ? [x.key] : [])))
+const known = new Set(items.map((x) => x.key))
 function list(k: string) {
   try {
     return parseKeys(read(k, []), known)
@@ -17,39 +17,28 @@ function list(k: string) {
 let saved = list('saved'),
   recent = list('recent')
 const current = items.find((x) => x.path === document.body.dataset.path)
-if (current?.dates && current.key) {
+if (current) {
   recent = [current.key, ...recent.filter((k) => k !== current.key)].slice(0, 10)
   store('recent', recent)
 }
-const input = el<HTMLInputElement>('query')
-function links(target: string, keys?: string[]) {
-  const box = el(target)
-  if (!box) return
-  box.replaceChildren()
-  const entries = keys
-    ? keys.map((k) => items.find((i) => i.key === k)!)
-    : items.filter((x) =>
-        (x.name + ' ' + x.text).toLowerCase().includes(input.value.trim().toLowerCase()),
-      )
-  for (const x of entries) {
-    const closed = x.dates && !state(x.dates, Date.now()).active
-    if (!keys && closed) continue
-    const a = document.createElement('a')
-    a.href = href(x.path)
-    a.textContent = x.name + (closed ? ' · Closed' : '')
-    box.append(a)
-  }
-  if (!box.childElementCount) box.textContent = keys ? 'Nothing here yet.' : 'No results found.'
-}
 function refresh() {
-  if (el('total').textContent !== String(saved.length)) el('total').textContent = String(saved.length)
+  el('total').textContent = String(saved.length)
   all('[data-save]').forEach((b) =>
     b.setAttribute('aria-pressed', String(saved.includes(b.dataset.save!))),
   )
   all('[data-saved-card]').forEach((b) => (b.hidden = !saved.includes(b.dataset.savedCard!)))
-  links('recent', recent)
-  if (el<HTMLDialogElement>('finder').open) links('results')
   if (el('savedEmpty')) el('savedEmpty').hidden = !!saved.length
+  const box = el('recent')
+  if (!box) return
+  box.replaceChildren()
+  for (const key of recent) {
+    const x = items.find((i) => i.key === key)!
+    const a = document.createElement('a')
+    a.href = href(x.path)
+    a.textContent = x.name + (state(x.dates, Date.now()).active ? '' : ' · Closed')
+    box.append(a)
+  }
+  if (!box.childElementCount) box.textContent = 'Nothing here yet.'
 }
 function persist() {
   if (!store('saved', saved)) notice('Storage unavailable. Changes last for this page only.')
@@ -63,14 +52,8 @@ document.addEventListener('click', async (e) => {
     saved = saved.includes(save) ? saved.filter((k) => k !== save) : [...saved, save]
     persist()
   }
-  if (dialog) {
-    el<HTMLDialogElement>(dialog).showModal()
-    if (dialog === 'finder') {
-      links('results')
-      input.focus()
-    }
-  }
-  if (b.classList.contains('close')) b.closest('dialog')!.close()
+  if (dialog) el<HTMLDialogElement>(dialog).showModal()
+  if (b.classList.contains('close')) b.closest('dialog')?.close()
   if (share) {
     const u = new URL(share, location.origin).href
     try {
@@ -82,32 +65,6 @@ document.addEventListener('click', async (e) => {
     } catch (err) {
       if ((err as Error).name !== 'AbortError') prompt('Copy this link', u)
     }
-  }
-  if (b.hasAttribute('data-code')) {
-    try {
-      await navigator.clipboard.writeText(b.nextElementSibling!.textContent!)
-      notice('Code copied')
-    } catch {
-      notice('Select the code to copy it.')
-    }
-  }
-})
-input.oninput = () => links('results')
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && el<HTMLDialogElement>('finder').open) {
-    e.preventDefault()
-    el<HTMLDialogElement>('finder').close()
-    return
-  }
-  if (
-    e.key === '/' &&
-    !e.ctrlKey &&
-    !e.metaKey &&
-    !document.querySelector('dialog[open]') &&
-    !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement!.tagName)
-  ) {
-    e.preventDefault()
-    document.querySelector<HTMLButtonElement>('[data-dialog="finder"]')!.click()
   }
 })
 const theme = el('theme')
@@ -128,14 +85,6 @@ theme.onclick = () => {
   themeLabel()
   notice(theme.title)
 }
-el('rail')
-  ?.querySelector('button')
-  ?.addEventListener('click', (e) =>
-    (e.currentTarget as HTMLElement).setAttribute(
-      'aria-expanded',
-      String(!el('rail').classList.toggle('compact')),
-    ),
-  )
 el('export')?.addEventListener('click', () => {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
@@ -162,39 +111,18 @@ el('import')?.addEventListener('change', async (e) => {
   field.value = ''
 })
 el('clear')?.addEventListener('click', () => {
-  if (confirm('Clear bookmarks, resume, history, reading progress and preferences on this device?')) {
+  if (confirm('Clear bookmarks, recently viewed jobs and job filters on this device?')) {
     try {
-      for (const k of Object.keys(localStorage))
-        if (
-          ['theme', 'saved', 'resume', 'recent', 'view', 'filters'].includes(k) ||
-          k.startsWith('progress:')
-        )
-          localStorage.removeItem(k)
+      for (const key of ['saved', 'recent', 'filters', 'view']) localStorage.removeItem(key)
     } catch {}
-    location.reload()
+    saved = []
+    recent = []
+    store('saved', saved)
+    store('recent', recent)
+    store('filters', '')
+    refresh()
   }
 })
-all('pre').forEach((pre) => {
-  const b = document.createElement('button')
-  b.dataset.code = ''
-  b.textContent = 'Copy code'
-  pre.before(b)
-})
-const progress = el<HTMLProgressElement>('progress')
-if (progress) {
-  const key = 'progress:' + location.pathname
-  progress.value = read(key, 0)
-  addEventListener(
-    'scroll',
-    () => {
-      progress.value = Math.round(
-        (100 * scrollY) / Math.max(1, document.documentElement.scrollHeight - innerHeight),
-      )
-      store(key, progress.value)
-    },
-    { passive: true },
-  )
-}
 refresh()
 addEventListener('pageshow', () => {
   saved = list('saved')

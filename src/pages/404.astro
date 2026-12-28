@@ -3,8 +3,8 @@ import Layout from '../layouts/Layout.astro'
 import { href } from '../lib/links'
 ---
 
-<Layout title="Page not found" noindex
-  ><h1>Page not found</h1><p>That link may have changed.</p><div class="row">
-    <button class="btn" data-dialog="finder">Search site</button><a href={href('jobs')}>Latest jobs</a>
-  </div></Layout
->
+<Layout title="Page not found" noindex>
+  <h1>Page not found</h1>
+  <p>That page may have changed or been removed.</p>
+  <a class="btn" href={href()}>Browse jobs</a>
+</Layout>

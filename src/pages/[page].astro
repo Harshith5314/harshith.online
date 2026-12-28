@@ -8,15 +8,13 @@ export function getStaticPaths() {
 }
 const k = Astro.params.page!
 const copy: Record<string, string> = {
-  about:
-    c.owner +
-    ' curates job leads, interview practice and browser tools for students and developers in India.',
+  about: c.owner + ' curates verified job and internship opportunities for candidates in India.',
   contact:
     'Reach the editor on Instagram. For corrections, include a public link and the field to check.',
   privacy:
-    'No analytics, tracking cookies or resume uploads. Preferences, saved items, reading progress and opted-in resumes stay in this browser. Clear them from Saved. Hosts can process request logs. External destinations have their own policies.',
+    'No analytics, tracking cookies or accounts. Preferences, saved jobs and recently viewed roles stay in this browser. Clear them from Saved. Hosts can process request logs. External destinations have their own policies.',
   terms:
-    'Use the materials for learning. Confirm deadlines and eligibility with employers. No selection or hiring outcome is guaranteed. External content belongs to its owners.',
+    'Confirm deadlines and eligibility with employers. No selection or hiring outcome is guaranteed. External content belongs to its owners.',
   disclaimer:
     'We are independent of the employers listed here. Early closures can occur between checks.',
 }

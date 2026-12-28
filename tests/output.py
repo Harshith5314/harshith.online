@@ -35,6 +35,8 @@ class Document(HTMLParser):
 for root, prefix in [(Path('dist'), '/'), (Path('artifacts/fixture'), '/harshith.online/')]:
     pages = {f: Document(f) for f in root.rglob('*.html')}
     assert pages
+    assert not any((root / d).exists() for d in ("tools","resources","learn","news"))
+    assert not (root / "posts.xml").exists()
     total = 0
     for file, doc in pages.items():
         if file.parent.name != 'offline':
@@ -57,7 +59,7 @@ for root, prefix in [(Path('dist'), '/'), (Path('artifacts/fixture'), '/harshith
             if u.fragment:
                 assert u.fragment in pages[target].ids, (file, target, u.fragment)
             total += 1
-    for name in ('sitemap','jobs','posts','rss'):
+    for name in ('sitemap','jobs','rss'):
         xml.parse(root / (name+'.xml'))
     assert 'sitemap.xml' in (root/'robots.txt').read_text()
     manifest = json.loads((root/'manifest.webmanifest').read_text())
