@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns/promises'
 import { request } from 'node:https'
 import { isIP } from 'node:net'
+import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib'
 
 export class Hold extends Error {
   readonly code: string
@@ -72,6 +73,24 @@ export function safeUrl(value: string) {
   return u
 }
 
+// Both wire bytes and decompressed bytes are bounded. Never execute remote content.
+export function decodeBody(bytes: Buffer, encoding: string, limit: number): string {
+  if (bytes.length > limit) throw new Hold('response-too-large')
+  const method = encoding.trim().toLowerCase()
+  if (!method || method === 'identity') return bytes.toString('utf8')
+  const decode = method === 'gzip' ? gunzipSync : method === 'deflate' ? inflateSync : method === 'br' ? brotliDecompressSync : undefined
+  if (!decode) throw new Hold('unsupported-encoding')
+  try {
+    const result = decode(bytes, { maxOutputLength: limit })
+    if (result.length > limit) throw new Hold('response-too-large')
+    return result.toString('utf8')
+  } catch (e) {
+    if (e instanceof Hold) throw e
+    if ((e as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') throw new Hold('response-too-large')
+    throw new Hold('invalid-content-encoding')
+  }
+}
+
 const agent = 'HarshithJobsBot/1.0 (public-job-verification)'
 const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 async function raw(u: URL, limit: number): Promise<Page & { location?: string }> {
@@ -97,17 +116,12 @@ async function raw(u: URL, limit: number): Promise<Page & { location?: string }>
         headers: {
           'User-Agent': agent,
           Accept: 'text/html,application/json,text/plain;q=0.9',
-          'Accept-Encoding': 'identity',
+          'Accept-Encoding': 'gzip, deflate, br, identity',
         },
       },
       (res) => {
         let size = 0
         const chunks: Buffer[] = []
-        if (res.headers['content-encoding'] && res.headers['content-encoding'] !== 'identity') {
-          res.destroy()
-          reject(new Hold('unsupported-encoding'))
-          return
-        }
         res.on('data', (part: Buffer) => {
           size += part.length
           if (size > limit) {
@@ -118,15 +132,19 @@ async function raw(u: URL, limit: number): Promise<Page & { location?: string }>
           chunks.push(part)
         })
         res.on('error', () => reject(new Hold('response-failed')))
-        res.on('end', () =>
-          resolve({
-            url: u.href,
-            status: res.statusCode || 0,
-            body: Buffer.concat(chunks).toString('utf8'),
-            contentType: String(res.headers['content-type'] || ''),
-            location: res.headers.location,
-          }),
-        )
+        res.on('end', () => {
+          try {
+            resolve({
+              url: u.href,
+              status: res.statusCode || 0,
+              body: decodeBody(Buffer.concat(chunks), String(res.headers['content-encoding'] || ''), limit),
+              contentType: String(res.headers['content-type'] || ''),
+              location: res.headers.location,
+            })
+          } catch (e) {
+            reject(e)
+          }
+        })
       },
     )
     const timer = setTimeout(() => req.destroy(new Error('timeout')), 12000)

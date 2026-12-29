@@ -17,7 +17,7 @@ try {
   fs.writeFileSync(dir + '/src/data/jobs.json', JSON.stringify(examples))
   fs.writeFileSync(dir + '/src/data/employers.json', JSON.stringify(employer))
   fs.writeFileSync(dir + '/src/data/pending-jobs.json', JSON.stringify([{ id: 'pending-only-983' }]))
-  execFileSync(process.execPath, [path.resolve('node_modules/astro/astro.js'), 'build'], {
+  execFileSync(process.execPath, [path.resolve('node_modules/astro', JSON.parse(fs.readFileSync('node_modules/astro/package.json', 'utf8')).bin.astro), 'build'], {
     cwd: dir,
     stdio: 'inherit',
     env: { ...process.env, SITE_URL: 'https://example.org/harshith.online/' },

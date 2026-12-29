@@ -77,7 +77,7 @@ try {
   }
   for (const cmd of [
     ['scripts/validate.ts'],
-    [path.resolve('node_modules/astro/astro.js'), 'build'],
+    [path.resolve('node_modules/astro', JSON.parse(fs.readFileSync('node_modules/astro/package.json', 'utf8')).bin.astro), 'build'],
     ['scripts/output.ts'],
   ])
     execFileSync(process.execPath, cmd, { cwd: dir, env, stdio: 'inherit' })
