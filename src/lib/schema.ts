@@ -4,8 +4,8 @@ const text = z.string().trim().min(1),
   id = text.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
   list = z.array(text),
   opt = text.nullable(),
-  amount = z.number().finite().nonnegative().nullable()
-export const https = text.url().refine((v) => {
+  amount = z.number().nonnegative().nullable()
+export const https = text.pipe(z.url()).refine((v) => {
   try {
     let u = new URL(v)
     return u.protocol === 'https:' && !u.username && !u.password && !u.port && !v.includes('\\')
@@ -13,8 +13,8 @@ export const https = text.url().refine((v) => {
     return false
   }
 }, 'Expected HTTPS destination')
-const date = z.string().date(),
-  instant = z.string().datetime({ offset: true })
+const date = z.iso.date(),
+  instant = z.iso.datetime({ offset: true })
 export const jobSchema = z
   .object({
     id,

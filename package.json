@@ -15,26 +15,20 @@
     "jobs:bot": "node scripts/intake/main.ts"
   },
   "dependencies": {
-    "@tailwindcss/vite": "4.1.17",
-    "astro": "5.16.6",
-    "diff": "8.0.3",
-    "dompurify": "3.3.1",
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.5.4",
     "lucide-astro": "0.468.0",
-    "marked": "15.0.12",
     "parse5": "8.1.1",
-    "pdfjs-dist": "4.10.38",
-    "qrcode": "1.5.4",
-    "tailwindcss": "4.1.17",
+    "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
-    "zod": "3.25.76"
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "@astrojs/check": "0.9.6",
-    "@astrojs/language-server": "2.16.1",
+    "@astrojs/check": "0.9.12",
+    "@astrojs/language-server": "2.17.5",
     "@types/node": "24.10.1",
-    "@types/qrcode": "1.5.6",
     "axe-core": "4.10.3",
-    "lighthouse": "12.8.2",
+    "lighthouse": "13.9.1",
     "playwright": "1.55.1",
     "prettier": "3.6.2",
     "prettier-plugin-astro": "0.14.1"
@@ -43,6 +37,9 @@
     "node": ">=24"
   },
   "overrides": {
-    "@emmetio/css-parser": "0.4.1"
+    "@emmetio/css-parser": "0.4.1",
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2"
   }
 }
