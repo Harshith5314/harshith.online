@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS inbox (
+  id INTEGER PRIMARY KEY,
+  payload TEXT,
+  received INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS inbox_received ON inbox(received);
+CREATE TABLE IF NOT EXISTS throttle (name TEXT PRIMARY KEY, claimed INTEGER NOT NULL);

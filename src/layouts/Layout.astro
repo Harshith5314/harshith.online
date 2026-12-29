@@ -8,8 +8,9 @@ import '../style.css'
 interface Props {
   title: string
   desc?: string
+  jobFingerprint?: string
 }
-const { title, desc = config.description } = Astro.props
+const { title, desc = config.description, jobFingerprint } = Astro.props
 const origin = new URL(base, Astro.site).href
 const canonical = new URL(Astro.url.pathname, Astro.site).href
 const full = title + ' | ' + config.name
@@ -28,6 +29,7 @@ const schema = {
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <script is:inline src={href('theme.js')}></script>
     <title>{full}</title>
+    {jobFingerprint && <meta name="harshith-job-fingerprint" content={jobFingerprint} />}
     <meta name="description" content={desc} />
     <link rel="canonical" href={canonical} />
     <meta property="og:site_name" content={config.name} />

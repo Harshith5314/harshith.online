@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { parse } from 'parse5'
+import { jobMarker } from '../src/lib/job-marker.ts'
 import { examples } from './fixtures/jobs.mjs'
 const root = 'artifacts/fixture'
 const site = 'https://example.org/harshith.online/'
@@ -14,6 +15,7 @@ assert.deepEqual(fs.readdirSync(root + '/jobs').sort(), examples.map(j => j.slug
 for (const job of examples) {
   const html = fs.readFileSync(root + '/jobs/' + job.slug + '/index.html','utf8')
   const list = nodes(parse(html))
+  assert.equal(attrs(list.find(n => n.tagName === 'meta' && attrs(n).name === 'harshith-job-fingerprint')).content, jobMarker(job))
   const cards = list.filter(n => attrs(n)['data-job'])
   assert.equal(cards.length,1)
   assert.equal(attrs(cards[0])['data-job'],job.id)

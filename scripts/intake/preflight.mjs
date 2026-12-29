@@ -1,6 +1,7 @@
 // Zero-dependency poll: empty scheduled runs skip installing project packages.
 // Only retry unacknowledged reads after transient transport/server failures.
 import { appendFileSync } from 'node:fs'
+import { makeQueueClient } from './queue.mjs'
 import { pathToFileURL } from 'node:url'
 
 export async function preflight(token, owner, recheck, request = fetch, pause = (ms) => new Promise(resolve => setTimeout(resolve, ms))) {
@@ -42,12 +43,13 @@ export async function preflight(token, owner, recheck, request = fetch, pause = 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     if (!process.env.GITHUB_OUTPUT) throw Error('missing-workflow-output')
-    const needed = await preflight(process.env.TELEGRAM_BOT_TOKEN || '', process.env.TELEGRAM_OWNER_ID || '', process.env.JOB_BOT_RECHECK === 'true')
+    const queue = makeQueueClient(process.env.JOB_QUEUE_URL || '', process.env.JOB_QUEUE_SECRET || '')
+    const needed = queue ? (process.env.JOB_BOT_RECHECK === 'true' || (await queue('/inbox/read', { limit: 1 })).updates.length > 0) : await preflight(process.env.TELEGRAM_BOT_TOKEN || '', process.env.TELEGRAM_OWNER_ID || '', process.env.JOB_BOT_RECHECK === 'true')
     appendFileSync(process.env.GITHUB_OUTPUT, 'needed=' + needed + '\n')
     console.log(needed ? 'Intake work is pending.' : 'No pending updates.')
   } catch (e) {
     // Only allow known diagnostic codes. Never log the URL, exception text or Telegram response.
-    const code = ['invalid-bot-configuration','missing-workflow-output','telegram-network-unavailable','telegram-server-unavailable','telegram-authorization-rejected','telegram-poll-conflict','telegram-rate-limited','telegram-api-rejected-request','telegram-invalid-response'].includes(e?.message) ? e.message : 'unexpected-error'
+    const code = ['invalid-bot-configuration','missing-workflow-output','telegram-network-unavailable','telegram-server-unavailable','telegram-authorization-rejected','telegram-poll-conflict','telegram-rate-limited','telegram-api-rejected-request','telegram-invalid-response','invalid-queue-configuration','queue-unavailable'].includes(e?.message) ? e.message : 'unexpected-error'
     console.error('Telegram intake preflight failed: ' + code)
     process.exitCode = 1
   }

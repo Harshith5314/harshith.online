@@ -11,6 +11,10 @@ on:
         description: 'Test Telegram connection only (no job publication)'
         type: boolean
         default: false
+      test_now:
+        description: 'Process now outside normal slots (all build caps still apply)'
+        type: boolean
+        default: false
       recheck:
         description: 'Also recheck existing jobs'
         type: boolean
@@ -49,6 +53,8 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.smoke != true
         id: preflight
         env:
+          JOB_QUEUE_URL: ${{ vars.JOB_QUEUE_URL }}
+          JOB_QUEUE_SECRET: ${{ secrets.JOB_QUEUE_SECRET }}
           JOB_BOT_RECHECK: ${{ github.event.schedule == '30 2 * * *' || inputs.recheck == true }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}
@@ -62,9 +68,12 @@ jobs:
       - name: Poll owner bot and process approvals
         if: steps.preflight.outputs.needed == 'true'
         env:
+          JOB_BOT_TEST_NOW: ${{ github.event_name == 'workflow_dispatch' && inputs.test_now == true }}
           ASTRO_TELEMETRY_DISABLED: '1'
           SITE_URL: ${{ vars.SITE_URL }}
           JOB_BOT_ENABLED: ${{ vars.JOB_BOT_ENABLED }}
+          JOB_QUEUE_URL: ${{ vars.JOB_QUEUE_URL }}
+          JOB_QUEUE_SECRET: ${{ secrets.JOB_QUEUE_SECRET }}
           JOB_BOT_RECHECK: ${{ github.event.schedule == '30 2 * * *' || inputs.recheck == true }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_OWNER_ID: ${{ secrets.TELEGRAM_OWNER_ID }}

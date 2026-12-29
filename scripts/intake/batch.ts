@@ -5,11 +5,11 @@ export const PUBLICATION_HOURS_IST = [0, 8, 9, 11, 12, 13, 15, 17, 18, 19, 20, 2
 export const DAILY_CAP = 14
 export const MONTHLY_CAP = 434
 const ist = (ms: number) => new Date(ms + 330 * 60_000).toISOString()
-export function quota(now: number, history: { time: number; subject: string }[]) {
+export function quota(now: number, history: { time: number; subject: string }[], allowOutsideHours = false) {
   const stamp = ist(now),
     hour = Number(stamp.slice(11, 13))
   const commits = history.filter((c) => c.subject === BATCH_SUBJECT).map((c) => ist(c.time))
-  if (!PUBLICATION_HOURS_IST.some((slot) => slot === hour)) return 'outside-publication-hours'
+  if (!allowOutsideHours && !PUBLICATION_HOURS_IST.some((slot) => slot === hour)) return 'outside-publication-hours'
   if (commits.some((s) => s.slice(0, 13) === stamp.slice(0, 13))) return 'hourly-build-limit'
   if (commits.filter((s) => s.slice(0, 10) === stamp.slice(0, 10)).length >= DAILY_CAP)
     return 'daily-build-limit'
@@ -47,6 +47,7 @@ export function createBatch(store: Store, telegram: Telegram) {
   return {
     store: staged,
     telegram: buffered,
+    afterCommit(task: () => Promise<void>) { messages.push(task) },
     async flush() {
       if (dirty) await store.save(data, BATCH_SUBJECT)
       for (const message of messages) await message()
@@ -65,5 +66,8 @@ export async function runBatch(
   // No offset advancement before successful validation, push and outgoing messages.
   for (const u of updates) await process(u)
   await flush()
-  if (updates.length) await telegram.updates(updates[updates.length - 1].update_id + 1, 1)
+  if (updates.length) {
+    if (telegram.acknowledge) await telegram.acknowledge(updates.map(u => u.update_id))
+    else await telegram.updates(updates[updates.length - 1].update_id + 1, 1)
+  }
 }

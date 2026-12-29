@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Job, Employers } from '../../src/lib/schema.ts'
 import { validate } from '../../src/lib/schema.ts'
+import { shareMessage } from './publish.ts'
 import { day, state } from '../../src/lib/time.ts'
 import { Hold, Closed, type Reader } from './network.ts'
 import {
@@ -44,6 +45,7 @@ export interface Telegram {
   clear(messageId: number): Promise<void>
   updates(offset?: number, limit?: number): Promise<Update[]>
   botId(): Promise<number>
+  acknowledge?(ids: number[]): Promise<void>
 }
 export function createTelegram(token: string, owner: string): Telegram {
   if (!/^\d{5,}:[A-Za-z0-9_-]{20,}$/.test(token) || !/^\d{1,20}$/.test(owner))
@@ -193,7 +195,8 @@ const HELP = [
   '/trust employer-id | Exact Company Name | https://official-company-careers/tenant/ — first manually confirm that the employer owns this website or ATS tenant. This saves a trusted prefix, not a job.',
   '/employers — show trusted companies',
   '/jobs [search] — privately find up to 10 matching jobs',
-  '/share job-id — send only the individual website URL (after deployment is verified by you)',
+  '/share job-id — send only the individual website URL',
+  '/details job-id — resend a share-ready job description and link after deployment is verified',
   '/close job-id — close a listing after confirming it is no longer open',
   '/help — show commands',
   'Undisclosed deadlines are allowed only for verified open jobs. Ambiguous dates/links, login challenges and untrusted employers are held. Apply links are hidden after seven IST calendar days without successful re-verification.',
@@ -242,6 +245,9 @@ export function createProcessor(opts: {
   reader: Reader
   clock?: () => number
   siteUrl?: string
+  onPublished?: (job: Job, url: string) => Promise<void>
+  afterCommit?: (task: () => Promise<void>) => void
+  checkLive?: (url: string, job: Job) => Promise<boolean>
 }) {
   const { telegram, owner, botId, signingSecret, store, reader } = opts,
     now = opts.clock || Date.now
@@ -281,13 +287,19 @@ export function createProcessor(opts: {
         : 'No matching jobs.')
       return
     }
-    if (/^\/share\s+/i.test(text)) {
-      const j = store.load().jobs.find(j => j.id === text.replace(/^\/share\s+/i, '').trim())
+    if (/^\/(share|details)\s+/i.test(text)) {
+      const full = /^\/details\s+/i.test(text)
+      const j = store.load().jobs.find(j => j.id === text.replace(/^\/(share|details)\s+/i, '').trim())
       if (!j) throw new Hold('unknown-job-id')
       const status = state(j, now())
       if (status.stale) throw new Hold('verification-stale')
       if (!status.active) throw new Hold('official-posting-closed')
-      await telegram.send(shareUrl(j))
+      const url = shareUrl(j)
+      if (opts.checkLive && !(await opts.checkLive(url, j))) {
+        await telegram.send('Website deployment is not confirmed yet. Retry after Cloudflare finishes.')
+        return
+      }
+      await telegram.send(full ? shareMessage(j, url) : url)
       return
     }
     if (/^\/employers\s*$/i.test(text)) {
@@ -414,6 +426,10 @@ export function createProcessor(opts: {
     }
     await store.save(promote(data, j), 'Publish approved job ' + j.id)
     await telegram.clear(m.message_id).catch(() => {})
+    if (opts.onPublished && opts.afterCommit && opts.siteUrl) {
+      opts.afterCommit(() => opts.onPublished!(j, shareUrl(j)))
+      return
+    }
     await telegram.send(
       'Approved job committed and pushed: ' +
         j.role +

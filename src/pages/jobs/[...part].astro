@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro'
 import Job from '../../components/Job.astro'
+import { jobMarker } from '../../lib/job-marker'
 import { jobs } from '../../lib/catalog'
 export function getStaticPaths() {
   return jobs.map((job) => ({ params: { part: job.slug }, props: { job } }))
@@ -8,7 +9,7 @@ export function getStaticPaths() {
 const { job: j } = Astro.props
 ---
 
-<Layout title={j.role + ' at ' + j.company} desc={j.summary}>
+<Layout title={j.role + ' at ' + j.company} desc={j.summary} jobFingerprint={jobMarker(j)}>
   <Job job={j} detail />
   <script src="../../scripts/detail.ts"></script>
 </Layout>

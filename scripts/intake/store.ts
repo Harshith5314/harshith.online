@@ -12,6 +12,7 @@ const run = (cmd: string, args: string[], cwd: string) => {
   const env = { ...process.env }
   delete env.TELEGRAM_BOT_TOKEN
   delete env.TELEGRAM_OWNER_ID
+  delete env.JOB_QUEUE_SECRET
   if (cmd === 'npm' && process.env.npm_execpath) {
     args = [process.env.npm_execpath, ...args]
     cmd = process.execPath
@@ -25,7 +26,7 @@ const run = (cmd: string, args: string[], cwd: string) => {
     maxBuffer: 2 * 1024 * 1024,
   }).trim()
 }
-export function publicationQuota(root: string, now = Date.now()) {
+export function publicationQuota(root: string, now = Date.now(), allowOutsideHours = false) {
   const lines = run('git', ['log', '--format=%ct%x09%s', 'HEAD'], resolve(root))
   const history = lines
     .split('\n')
@@ -36,9 +37,9 @@ export function publicationQuota(root: string, now = Date.now()) {
       if (split < 0 || !Number.isFinite(time)) throw new Hold('invalid-quota-history')
       return { time, subject: line.slice(split + 1) }
     })
-  return quota(now, history)
+  return quota(now, history, allowOutsideHours)
 }
-export function createStore(root: string, enforceQuota = false): Store {
+export function createStore(root: string, enforceQuota = false, allowOutsideHours = false): Store {
   const cwd = resolve(root)
   const read = (p: string) => fs.readFileSync(resolve(cwd, p), 'utf8')
   const load = (): Data => ({
@@ -80,7 +81,7 @@ export function createStore(root: string, enforceQuota = false): Store {
         throw new Hold('publish-gate-failed')
       }
       if (enforceQuota) {
-        const limit = publicationQuota(cwd)
+        const limit = publicationQuota(cwd, Date.now(), allowOutsideHours)
         if (limit) {
           paths.forEach((p, i) => fs.writeFileSync(resolve(cwd, p), old[i]))
           throw new Hold(limit)

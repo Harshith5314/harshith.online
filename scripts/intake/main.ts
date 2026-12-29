@@ -2,6 +2,8 @@ import { createReader, Hold } from './network.ts'
 import { createTelegram, createProcessor, recheck } from './bot.ts'
 import { createBatch, runBatch } from './batch.ts'
 import { createStore, publicationQuota } from './store.ts'
+import { createPublicationNotifier, hasLiveJob } from './publish.ts'
+import { queueTelegram } from './queue.mjs'
 import { validateRegistry } from './extract.ts'
 
 async function main() {
@@ -30,13 +32,15 @@ async function main() {
     site.port
   )
     throw new Hold('invalid-site-url')
-  const telegram = createTelegram(token, owner)
-  const limit = publicationQuota(process.cwd())
+  const telegram = queueTelegram(createTelegram(token, owner), process.env.JOB_QUEUE_URL || '', process.env.JOB_QUEUE_SECRET || '')
+  const testNow = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.JOB_BOT_TEST_NOW === 'true'
+  const limit = publicationQuota(process.cwd(), Date.now(), testNow)
   if (limit) {
     console.log('Job intake deferred: ' + limit)
+    if (testNow) await telegram.send('Test run deferred by publication guard: ' + limit + '. Your update remains queued. Try the next eligible hour.')
     return
   }
-  const store = createStore(process.cwd(), true),
+  const store = createStore(process.cwd(), true, testNow),
     reader = createReader()
   validateRegistry(store.load().employers)
   const batch = createBatch(store, telegram)
@@ -51,6 +55,9 @@ async function main() {
         store: batch.store,
         reader,
         siteUrl,
+        checkLive: hasLiveJob,
+        onPublished: createPublicationNotifier(telegram),
+        afterCommit: batch.afterCommit,
       }),
       async () => {
         if (process.env.JOB_BOT_RECHECK === 'true') await recheck(batch.store, reader, batch.telegram)

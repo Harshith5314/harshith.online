@@ -1,0 +1,16 @@
+name = "harshith-job-inbox"
+main = "index.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+TEST_DISPATCH_ENABLED = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "harshith-job-inbox"
+database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["0 * * * *"]

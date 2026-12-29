@@ -10,3 +10,7 @@ artifacts/
 .DS_Store
 !.env.example
 .fixture-*/
+
+worker/wrangler.toml
+worker/.wrangler/
+worker/.dev.vars*
