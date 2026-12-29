@@ -61,3 +61,11 @@ Do not activate or merge the feature branch until the owner completes and author
 - 73/73 automated tests passed, including exact UTC-to-IST cron mapping, all selected/off-hours, midnight rollover and unchanged daily/monthly quotas.
 - Astro check, job validation and static build passed (19 files, 62,418 bytes). Website content and Telegram configuration unchanged.
 - Production activation requires owner approval; live scheduled execution has not yet been verified.
+
+## Undisclosed deadlines and stale review (29 December 2026)
+
+- 77/77 automated tests passed; Astro check returned zero errors, warnings or hints. Job validation and the production static build passed (19 files, 62,871 bytes, no production job records changed).
+- The GitHub feature-branch browser run 52441465418 on Ubuntu 24.04 passed all 15 detail routes, mobile layout, WCAG axe checks, exact expiry, stale Apply hiding, individual share URLs, and absence of the public directory and cross-job data. The local Chromium binary was missing and its download blocked; the first cloud attempt on ubuntu-latest was incompatible with the pinned Playwright release. The supported runner passed. Screenshots were generated in CI but not manually inspected.
+- Missing deadlines no longer block verified open applications. Invalid/conflicting disclosed dates, ambiguous job identities, robots restrictions, and blocked pages remain holds. The seven-IST-calendar-day verification cutoff is conservative and applies to known and unknown deadlines; stale openings are not closed automatically.
+- A clean npm install reported 43 pre-existing advisory findings (23 moderate, 19 high, 1 critical). No dependency versions changed; audit/remediation is a separate task. No paid API, runtime backend, public directory or schedule change.
+- The temporary QA workflow was removed after testing. Actual third-party links (including Zycus and Amazon) have not been verified by this version on the live Telegram runner. Production release requires separate authorization.
