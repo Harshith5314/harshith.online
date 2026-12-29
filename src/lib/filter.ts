@@ -1,4 +1,4 @@
-import { state } from './time.ts'
+import { state, cutoff } from './time.ts'
 import type { Job } from './schema.ts'
 export function select(jobs: Job[], kind: string, f: URLSearchParams, now: number) {
   const sort = f.get('sort'),
@@ -8,7 +8,7 @@ export function select(jobs: Job[], kind: string, f: URLSearchParams, now: numbe
   return jobs
     .filter((j) => {
       const s = state(j, now)
-      if (kind === 'expired' ? s.active : !s.active) return false
+      if (kind === 'expired' ? !s.closed : !s.active) return false
       const tags: Record<string, string[]> = {
         batch: j.eligibleBatches.map(String),
         experience: j.experienceLevels,
@@ -53,7 +53,7 @@ export function select(jobs: Job[], kind: string, f: URLSearchParams, now: numbe
           : sort === 'pay'
             ? pay(b) - pay(a)
             : sort === 'end'
-              ? state(a, now).end - state(b, now).end
+              ? cutoff(a) - cutoff(b)
               : (Date.parse(b.addedOn) - Date.parse(a.addedOn)) * (sort === 'old' ? -1 : 1)) ||
         a.slug.localeCompare(b.slug),
     )

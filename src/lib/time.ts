@@ -1,3 +1,4 @@
+import site from '../data/site.json' with { type: 'json' }
 export const india = 'Asia/Kolkata'
 const formats = new Map<string, Intl.DateTimeFormat>()
 export function day(now: number, zone = india) {
@@ -14,13 +15,15 @@ export function day(now: number, zone = india) {
   return formats.get(zone)!.format(now)
 }
 export type Dates = {
-  deadline: string
+  deadline: string | null
   deadlineTimezone?: string | null
   status: string
   addedOn: string
+  verifiedOn: string
 }
 const midnights = new Map<string,number>()
 export function cutoff(j: Dates) {
+  if (j.deadline === null) return Infinity
   if (j.deadline.includes('T')) return Date.parse(j.deadline)
   const zone = j.deadlineTimezone || india
   const key = zone + ":" + j.deadline
@@ -36,23 +39,42 @@ export function cutoff(j: Dates) {
   midnights.set(key,hi)
   return hi
 }
+// Verification is a calendar date in IST, not a known instant. Use the start of
+// that date, so the seven-day safeguard never extends beyond seven elapsed days.
+export function verificationCutoff(verifiedOn: string) {
+  const start = Date.parse(verifiedOn + 'T00:00:00+05:30')
+  return Number.isFinite(start) ? start + site.reviewDays * 86400000 : -Infinity
+}
 export function state(j: Dates, now: number) {
-  const end = cutoff(j),
+  const deadlineEnd = cutoff(j),
+    reviewEnd = verificationCutoff(j.verifiedOn),
+    end = Math.min(deadlineEnd, reviewEnd),
     z = j.deadlineTimezone || india,
     added = Date.parse(j.addedOn)
-  const days = (Date.parse(day(end - 1, z)) - Date.parse(day(now, z))) / 86400000
-  const active = j.status === 'live' && now < end && added <= now
+  const days = j.deadline === null ? null :
+    (Date.parse(day(deadlineEnd - 1, z)) - Date.parse(day(now, z))) / 86400000
+  const closed = j.status === 'closed' || now >= deadlineEnd
+  const stale = !closed && j.status === 'live' && now >= reviewEnd
+  const active = j.status === 'live' && !closed && !stale && added <= now
   return {
     active,
+    closed,
+    stale,
     end,
     days,
-    soon: active && days <= 3,
+    soon: active && days !== null && days <= 3,
     today: day(added) === day(now),
     fresh: active && now - added < 172800000,
-    label: !active
+    label: closed
       ? 'Closed'
-      : days === 0
-        ? 'Closing today'
-        : days + ' day' + (days === 1 ? '' : 's') + ' left',
+      : stale
+        ? 'Needs re-verification'
+        : !active
+          ? 'Unavailable'
+          : days === null
+            ? 'Open · Deadline not disclosed'
+            : days === 0
+              ? 'Closing today'
+              : days + ' day' + (days === 1 ? '' : 's') + ' left',
   }
 }

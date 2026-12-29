@@ -22,7 +22,8 @@ const pay =
   class="job panel"
   data-job={j.id}
   data-status={j.status}
-  data-deadline={j.deadline}
+  data-deadline={j.deadline ?? ''}
+  data-verified={j.verifiedOn}
   data-zone={j.deadlineTimezone || 'Asia/Kolkata'}
   data-added={j.addedOn}
   data-apply-url={j.applyUrl}
@@ -113,7 +114,7 @@ const pay =
       </div>
     )
   }
-  <small>Deadline · {j.deadline} ({j.deadlineTimezone || 'Asia/Kolkata'})</small>
+  <small>Deadline · {j.deadline ? j.deadline + ' (' + (j.deadlineTimezone || 'Asia/Kolkata') + ')' : 'Not disclosed'}</small>
   <div class:list={['row', 'actions', detail && 'stick']}>
     <strong data-countdown>Checking status</strong>{!detail && <a href={path}>Details</a>}<a
       class="btn push"

@@ -145,7 +145,7 @@ export function makePreview(j: Job, secret: string) {
             .join(' ')
         : 'Not disclosed'),
     'Posted: ' + (j.postedOn || 'Not disclosed'),
-    'Deadline: ' + j.deadline + ' (' + (j.deadlineTimezone || 'Asia/Kolkata') + ')',
+    'Deadline: ' + (j.deadline ? j.deadline + ' (' + (j.deadlineTimezone || 'Asia/Kolkata') + ')' : 'Not disclosed'),
     'Summary: ' + j.summary,
     'Source: ' + j.sourceUrl,
     'Apply: ' + j.applyUrl,
@@ -196,7 +196,7 @@ const HELP = [
   '/share job-id — send only the individual website URL (after deployment is verified by you)',
   '/close job-id — close a listing after confirming it is no longer open',
   '/help — show commands',
-  'Missing deadlines, ambiguous links, pages requiring login/challenges and untrusted employers are held, not published.',
+  'Undisclosed deadlines are allowed only for verified open jobs. Ambiguous dates/links, login challenges and untrusted employers are held. Apply links are hidden after seven IST calendar days without successful re-verification.',
 ].join('\n\n')
 function userMessage(code: string) {
   const map: Record<string, string> = {
@@ -205,8 +205,8 @@ function userMessage(code: string) {
     'unapproved-employer-or-intermediary':
       'This may be a job page, but its company/tenant has not been approved. Verify the employer before adding a prefix.',
     'conflicting-deadlines': 'The official page lists conflicting closing dates. Review manually.',
-    'missing-explicit-deadline':
-      'No explicit closing date was found. The current website policy requires a confirmed deadline.',
+    'unparseable-deadline': 'The official page lists a closing date that could not be reliably interpreted. Review manually.',
+    'verification-stale': 'The listing needs re-verification. Its Apply button is temporarily hidden; retry after the official source can be verified.',
     'duplicate-job': 'This job is already listed (or archived); it was not duplicated.',
     'official-posting-closed': 'The official posting is closed or expired.',
     'unconfirmed-application-form': 'Could not confirm an open, job-specific application form.',
@@ -284,7 +284,9 @@ export function createProcessor(opts: {
     if (/^\/share\s+/i.test(text)) {
       const j = store.load().jobs.find(j => j.id === text.replace(/^\/share\s+/i, '').trim())
       if (!j) throw new Hold('unknown-job-id')
-      if (!state(j, now()).active) throw new Hold('official-posting-closed')
+      const status = state(j, now())
+      if (status.stale) throw new Hold('verification-stale')
+      if (!status.active) throw new Hold('official-posting-closed')
       await telegram.send(shareUrl(j))
       return
     }
@@ -459,7 +461,7 @@ export async function recheck(
   const notes: string[] = []
   let changed = false
   for (const j of jobs) {
-    if (j.status === 'live' && !state(j, now).active && Date.parse(j.addedOn) <= now) {
+    if (j.status === 'live' && state(j, now).closed && Date.parse(j.addedOn) <= now) {
       j.status = 'closed'
       changed = true
       notes.push(j.id + ' deadline expired')

@@ -63,7 +63,7 @@ export const jobSchema = z
     compensationPeriod: opt,
     postedOn: date.nullable(),
     addedOn: instant,
-    deadline: z.union([date, instant]),
+    deadline: z.union([date, instant]).nullable(),
     deadlineTimezone: opt.refine((s) => {
       try {
         day(0, s || undefined)
@@ -141,7 +141,7 @@ export function validate(input: unknown, owners: Employers, now = Date.now()) {
         (j.postedOn && j.postedOn > j.verifiedOn)
       )
         fail('postedOn, addedOn or verifiedOn invalid')
-      if (j.status === 'live' && j.postedOn && cutoff(j) <= Date.parse(j.postedOn) - 86400000)
+      if (j.deadline !== null && j.status === 'live' && j.postedOn && cutoff(j) <= Date.parse(j.postedOn) - 86400000)
         fail('deadline before posting')
       return j
     })

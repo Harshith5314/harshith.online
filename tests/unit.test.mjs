@@ -51,7 +51,6 @@ for (const k of ['slug', 'id', 'reqId', 'applyUrl'])
     ),
   )
 for (const [key, value] of [
-  ['deadline', null],
   ['deadline', '2026-02-30'],
   ['salaryMin', 90000],
   ['experienceMax', -1],
@@ -131,3 +130,26 @@ test('exact cutoff across New York DST boundary', () => {
 
 test('job board route name cannot be reused as a slug', () =>
   assert.throws(() => validate([{ ...base, slug: 'jobs' }], employer, now), /Reserved route/))
+
+test('undisclosed deadline is valid, open while fresh and never closing-soon', () => {
+  const job = { ...base, deadline: null, deadlineTimezone: null }
+  assert.equal(validate([job], employer, now)[0].deadline, null)
+  assert.equal(state(job, now).label, 'Open · Deadline not disclosed')
+  assert.equal(state(job, now).active, true)
+  assert.equal(state(job, now).soon, false)
+  assert.equal(cutoff(job), Infinity)
+})
+test('seven IST calendar days disables apply without marking a job closed', () => {
+  const job = { ...base, deadline: null, deadlineTimezone: null }
+  const review = Date.parse('2027-01-01T18:30:00Z')
+  assert.equal(state(job, review - 1).active, true)
+  assert.equal(state(job, review).active, false)
+  assert.equal(state(job, review).stale, true)
+  assert.equal(state(job, review).closed, false)
+  assert.equal(state(job, review).label, 'Needs re-verification')
+  assert.equal(state({ ...job, verifiedOn: '2027-01-02' }, review).active, true)
+  assert.equal(state({ ...job, deadline: '2027-01-10' }, review).stale, true)
+  assert.equal(state({ ...job, status: 'closed' }, review).closed, true)
+  assert.equal(state({ ...base }, review).label, 'Closed')
+  assert.equal(select([job], 'expired', new URLSearchParams(), review).length, 0)
+})

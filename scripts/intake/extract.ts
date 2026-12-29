@@ -320,13 +320,21 @@ function dateValue(v: unknown): string | null {
   }
   return null
 }
-function explicitDate(text: string) {
-  return dateValue(
-    label(
-      text,
-      /^(?:application deadline|apply by|last date(?: to apply)?|closing date|applications close(?: on)?|deadline)\s*[:–-]\s*(.+)$/i,
-    ),
-  )
+function explicitDates(text: string) {
+  const values = lines(text).map((row) =>
+    row.match(/^(?:application deadline|apply by|last date(?: to apply)?|closing date|applications close(?: on)?|deadline)\s*[:–-]\s*(.+)$/i)?.[1]?.trim()
+  ).filter((v): v is string => !!v)
+  return values.filter(v => !/^(?:not (?:disclosed|specified|announced|available)|none|n\/?a|open until filled|until filled|rolling(?: applications)?)[.!]?$/i.test(v))
+}
+function resolveDeadline(structured: unknown[], text: string) {
+  const raw = [...structured.filter(v => v !== undefined && v !== null && v !== ''), ...explicitDates(text)]
+  const dates = raw.map(dateValue)
+  if (dates.some(d => d === null)) throw new Hold('unparseable-deadline')
+  const known = dates.filter((d): d is string => d !== null)
+  const instants = known.filter(d => d.includes('T')).map(d => Date.parse(d))
+  if (new Set(known.map(d => d.slice(0, 10))).size > 1 || new Set(instants).size > 1)
+    throw new Hold('conflicting-deadlines')
+  return known.find(d => d.includes('T')) || known[0] || null
 }
 function validPage(p: Page) {
   if (p.status === 404 || p.status === 410) throw new Closed()
@@ -393,16 +401,7 @@ function record(src: Source, owner: { id: string; company: string; prefix: strin
   if (!belongs(src.sourceUrl, owner.prefix) || !belongs(src.applyUrl, owner.prefix))
     throw new Hold('application-outside-tenant')
   const text = src.text
-  const structuredDeadline = dateValue(src.validThrough),
-    textualDeadline = explicitDate(text)
-  if (
-    structuredDeadline &&
-    textualDeadline &&
-    structuredDeadline.slice(0, 10) !== textualDeadline.slice(0, 10)
-  )
-    throw new Hold('conflicting-deadlines')
-  const dl = structuredDeadline || textualDeadline
-  if (!dl) throw new Hold('missing-explicit-deadline')
+  const dl = resolveDeadline([src.validThrough], text)
   const timezone = 'Asia/Kolkata'
   const declared =
     arr(src.employment)
@@ -547,7 +546,7 @@ function record(src: Source, owner: { id: string; company: string; prefix: strin
     postedOn: posted?.slice(0, 10) || null,
     addedOn: new Date(now).toISOString(),
     deadline: dl,
-    deadlineTimezone: timezone,
+    deadlineTimezone: dl === null ? null : timezone,
     verifiedOn: day(now),
     status: 'live',
     applyUrl: officialUrl(src.applyUrl).href,
@@ -623,6 +622,8 @@ async function generic(
     5,
   )
   let applyUrl: string | undefined
+  let applicationDeadline: unknown
+  let applicationText = ''
   if (parsed.applyForm) applyUrl = p.url
   for (const url of candidates) {
     if (applyUrl) break
@@ -633,7 +634,11 @@ async function generic(
       const details = visiblePosting(detail)
       const same = details.length === 1 && sameRecord(post, details[0])
       // A matching official posting plus an actual application form, not a general career page.
-      if (same && detail.applyForm) applyUrl = q.url
+      if (same && detail.applyForm) {
+        applyUrl = q.url
+        applicationDeadline = details[0].validThrough
+        applicationText = textOf(cleanHtml(details[0].description)) + '\n' + detail.text
+      }
 
     } catch (e) {
       if (e instanceof Closed) continue
@@ -648,7 +653,7 @@ async function generic(
       locations: loc.locations,
       text: textOf(cleanHtml(post.description)) + '\n' + parsed.text,
       datePosted: post.datePosted,
-      validThrough: post.validThrough,
+      validThrough: resolveDeadline([post.validThrough, applicationDeadline], textOf(cleanHtml(post.description)) + '\n' + parsed.text + '\n' + applicationText),
       employment: post.employmentType,
       workplace: post.jobLocationType,
       skills: post.skills,
@@ -755,6 +760,10 @@ async function ats(
   if (!belongs(formPage.url, owner.prefix) || atsRef(formPage.url)?.id !== ref.id)
     throw new Hold('ats-application-mismatch')
   const form = validPage(formPage)
+  const formLd = form.ld.find(
+    (x) => eq(x.title, role) && eq(obj(x.hiringOrganization).name, owner.company),
+  )
+  const validThrough = resolveDeadline([ld?.validThrough, formLd?.validThrough], text + '\n' + form.text)
   // Public published ATS endpoint confirms availability; additionally require actual job-specific apply UI or question schema.
   const ghQuestions = Array.isArray(d.questions) && d.questions.length > 0
   const applyUi =
@@ -771,7 +780,7 @@ async function ats(
       locations: locs,
       text,
       datePosted: ld?.datePosted,
-      validThrough: ld?.validThrough,
+      validThrough,
       employment: ld?.employmentType || category.commitment,
       workplace: ld?.jobLocationType || d.workplaceType,
       skills: ld?.skills,

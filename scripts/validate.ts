@@ -1,6 +1,6 @@
 import { readFileSync as read } from 'node:fs'
 import { validate, https } from '../src/lib/schema.ts'
-import { state, day } from '../src/lib/time.ts'
+import { state } from '../src/lib/time.ts'
 const load = (n: string) => JSON.parse(read('src/data/' + n + '.json', 'utf8'))
 const now = Date.now(),
   jobs = validate(load('jobs'), load('employers'), now)
@@ -19,10 +19,9 @@ const report: Record<string, string[]> = {
 }
 jobs.forEach((j) => {
   const s = state(j, now)
-  report[s.active ? 'active' : 'expired'].push(j.id)
+  if (s.stale) report.review.push(j.id)
+  else report[s.active ? 'active' : 'expired'].push(j.id)
   if (s.soon) report.closing.push(j.id)
-  if (s.active && Date.parse(day(now)) - Date.parse(j.verifiedOn) >= load('site').reviewDays * 86400000)
-    report.review.push(j.id)
   if (j.reqId && jobs.some((x) => x.employerId !== j.employerId && x.reqId === j.reqId))
     report.review.push(j.id)
 })

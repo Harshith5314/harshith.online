@@ -208,7 +208,7 @@ test('no inferred unknown fields or vague year range', async () => {
   assert.equal(j.salaryMin, null)
   assert.equal(j.workMode, null)
 })
-test('explicit textual deadline allowed; missing or expired deadline held', async () => {
+test('explicit textual deadline and undisclosed deadline allowed; expired deadline held', async () => {
   const p = {
     ...posting,
     validThrough: undefined,
@@ -226,15 +226,12 @@ test('explicit textual deadline allowed; missing or expired deadline held', asyn
     '2026-12-30',
   )
   const none = { ...posting, validThrough: undefined, description: '<p>Apply soon.</p>' }
-  await assert.rejects(
-    extractOfficial(
-      url,
-      owners,
-      mockReader({ [url]: page(url, jd(none)), [apply]: page(apply, jd(none, form)) }),
-      now,
-    ),
-    /missing-explicit-deadline/,
+  const unknown = await extractOfficial(
+    url, owners, mockReader({ [url]: page(url, jd(none)), [apply]: page(apply, jd(none, form)) }), now,
   )
+  assert.equal(unknown.deadline, null)
+  assert.equal(unknown.deadlineTimezone, null)
+  assert.match(makePreview(unknown, 'test-secret').text, /Deadline: Not disclosed/)
   await assert.rejects(
     extractOfficial(url, owners, mockReader(), Date.parse('2026-12-31T00:00Z')),
     Closed,
@@ -825,4 +822,48 @@ test('robots access denial, login HTML and cross-origin redirects fail closed', 
     )
     assert.equal(count, 1)
   }
+})
+
+test('undisclosed deadline still needs verified employer, matching application and signed approval', async () => {
+  const p = { ...posting, validThrough: undefined }
+  const overrides = { [url]: page(url, jd(p)), [apply]: page(apply, jd(p, form)) }
+  await assert.rejects(extractOfficial(url, {}, mockReader(overrides), now), /unapproved-employer/)
+  await assert.rejects(extractOfficial(url, owners, mockReader({ ...overrides, [apply]: page(apply, jd(p, 'No form')) }), now), /unconfirmed-application-form/)
+  const m = machine(overrides)
+  await m.process(m.msg(article))
+  assert.equal(m.store.load().jobs.length, 0)
+  assert.match(m.sent.at(-1).text, /Deadline: Not disclosed/)
+  await m.process(m.callback(m.sent.at(-1)))
+  assert.equal(m.store.load().jobs.length, 1)
+  assert.equal(m.store.load().jobs[0].deadline, null)
+  await m.process(m.msg(article))
+  assert.equal(m.store.load().jobs.length, 1)
+})
+test('malformed or conflicting disclosed dates remain held, even on application page', async () => {
+  for (const p of [
+    { ...posting, validThrough: '2026-02-30' },
+    { ...posting, validThrough: undefined, description: '<p>Closing date: Friday</p>' },
+    { ...posting, validThrough: undefined, description: '<p>Closing date: 30 December 2026</p><p>Closing date: 31 December 2026</p>' },
+  ]) {
+    await assert.rejects(extractOfficial(url, owners, mockReader({ [url]: page(url, jd(p)), [apply]: page(apply, jd(p, form)) }), now), /unparseable-deadline|conflicting-deadlines/)
+  }
+  await assert.rejects(extractOfficial(url, owners, mockReader({
+    [apply]: page(apply, jd({ ...posting, validThrough: '2026-12-31' }, form)),
+  }), now), /conflicting-deadlines/)
+})
+test('daily recheck leaves a stale deadline-free role live, then restores verification or closes it', async () => {
+  const p = { ...posting, validThrough: undefined }
+  const overrides = { [url]: page(url, jd(p)), [apply]: page(apply, jd(p, form)) }
+  const m = machine(overrides)
+  await m.process(m.msg(article))
+  await m.process(m.callback(m.sent.at(-1)))
+  const later = Date.parse('2027-01-05T06:00:00Z')
+  await recheck(m.store, mockReader({ [url]: page(url, '<h1>Verify you are human</h1>') }), m.telegram, later)
+  assert.equal(m.store.load().jobs[0].status, 'live')
+  assert.equal(m.store.load().jobs[0].verifiedOn, '2026-12-28')
+  await recheck(m.store, mockReader(overrides), m.telegram, later)
+  assert.equal(m.store.load().jobs[0].verifiedOn, '2027-01-05')
+  assert.equal(m.store.load().jobs[0].status, 'live')
+  await recheck(m.store, mockReader({ [url]: page(url, '', 404) }), m.telegram, later + 86400000)
+  assert.equal(m.store.load().jobs[0].status, 'closed')
 })

@@ -53,5 +53,6 @@ export const examples = [
     eligibleBatches: [2025],
     opportunityTypes: ['Internship'],
     applyUrl: base.applyUrl + i,
+    ...(i === 13 ? { deadline: null, deadlineTimezone: null } : {}),
   })),
 ]
