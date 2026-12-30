@@ -1,1 +1,6 @@
-{}
+{
+  "deloitte-usi": {
+    "company": "Deloitte",
+    "prefix": "https://usijobs.deloitte.com/en_US/careersUSI/"
+  }
+}
