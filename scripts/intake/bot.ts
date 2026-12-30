@@ -468,6 +468,36 @@ export function createProcessor(opts: {
     const out = await discover(urls, store.load().employers, reader, now())
     for (const j of out.jobs) await preview(j)
     if (out.held.length || !out.jobs.length) {
+      let trustSent = false
+      for (const h of out.held) {
+        if (
+          !trustSent &&
+          (h.reason === 'unapproved-employer' || h.reason === 'unapproved-employer-or-intermediary') &&
+          h.suggestedPrefix &&
+          h.company
+        ) {
+          try {
+            const approved = validPrefix(h.suggestedPrefix)
+            const tid = h.company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 55) || 'employer'
+            const payload = tid + '|' + h.company.slice(0, 100) + '|' + approved
+            const tsig = createHmac('sha256', signingSecret).update('trust-preview-v1\0' + payload).digest('base64url')
+            await telegram.send(
+              [
+                'TRUST EMPLOYER — tap to approve once',
+                'Employer ID: ' + tid,
+                'Company: ' + h.company.slice(0, 100),
+                'Prefix: ' + approved,
+                ...(h.candidate ? ['Candidate: ' + h.candidate] : []),
+              ].join('\n'),
+              [[{ text: 'Trust ' + h.company.slice(0, 32), callback_data: 't:' + tsig }]],
+            )
+            trustSent = true
+            continue
+          } catch {
+            /* Fall back to text hold message if prefix is invalid. */
+          }
+        }
+      }
       const held = out.held.map(
         (h) =>
           userMessage(h.reason) +
@@ -489,16 +519,37 @@ export function createProcessor(opts: {
       !m ||
       !privateOwner(m) ||
       m.from?.id !== botId ||
-      !m.text?.startsWith('REVIEW JOB — not yet published\n')
+      (!m.text?.startsWith('REVIEW JOB — not yet published\n') &&
+        !m.text?.startsWith('TRUST EMPLOYER — tap to approve once\n'))
     )
       return
-    const match = c.data?.match(/^([are]):([A-Za-z0-9_-]{43})$/)
+    const match = c.data?.match(/^([aret]):([A-Za-z0-9_-]{43})$/)
     if (!match) return
     await telegram.answer(c.id, 'Checking preview…')
     if (rejected.has(m.message_id)) return
     if (now() - m.date * 1000 > 86400000 || m.date * 1000 > now() + 60000) {
       await telegram.send('Preview expired. Share the original link again.')
       await telegram.clear(m.message_id).catch(() => {})
+      return
+    }
+    if (match[1] === 't') {
+      const tid = m.text.match(/^Employer ID: ([-a-z0-9]{1,60})$/m)?.[1]
+      const name = m.text.match(/^Company: (.+)$/m)?.[1]?.trim()
+      const prefix = m.text.match(/^Prefix: (https:\/\/[^\s]+)$/m)?.[1]
+      if (!tid || !name || !prefix) throw new Hold('invalid-employer-prefix')
+      const approved = validPrefix(prefix)
+      const expected = createHmac('sha256', signingSecret)
+        .update('trust-preview-v1\0' + tid + '|' + name + '|' + approved)
+        .digest('base64url')
+      if (!equalSig(match[2], expected)) return
+      const data = store.load()
+      if (!Object.hasOwn(data.employers, tid)) {
+        const employers = { ...data.employers, [tid]: { company: name, prefix: approved } }
+        validateRegistry(employers)
+        await store.save({ ...data, employers }, 'Approve verified employer tenant')
+      }
+      await telegram.clear(m.message_id).catch(() => {})
+      await telegram.send('Trusted employer saved: ' + name + '\nResend the original job link to publish.')
       return
     }
     if (match[1] === 'r') {

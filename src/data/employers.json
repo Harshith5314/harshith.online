@@ -2,5 +2,109 @@
   "deloitte-usi": {
     "company": "Deloitte",
     "prefix": "https://usijobs.deloitte.com/en_US/careersUSI/"
+  },
+  "deloitte-south-asia": {
+    "company": "Deloitte South Asia",
+    "prefix": "https://southasiacareers.deloitte.com/job/"
+  },
+  "accenture": {
+    "company": "Accenture",
+    "prefix": "https://www.accenture.com/in-en/careers/"
+  },
+  "amazon": {
+    "company": "Amazon",
+    "prefix": "https://www.amazon.jobs/en/jobs/"
+  },
+  "microsoft": {
+    "company": "Microsoft",
+    "prefix": "https://jobs.careers.microsoft.com/global/en/job/"
+  },
+  "tcs": {
+    "company": "TCS",
+    "prefix": "https://www.tcs.com/careers/"
+  },
+  "infosys": {
+    "company": "Infosys",
+    "prefix": "https://career.infosys.com/jobdesc/"
+  },
+  "wipro": {
+    "company": "Wipro",
+    "prefix": "https://careers.wipro.com/careers-home/jobs/"
+  },
+  "cognizant": {
+    "company": "Cognizant",
+    "prefix": "https://careers.cognizant.com/global-en/jobs/"
+  },
+  "capgemini": {
+    "company": "Capgemini",
+    "prefix": "https://www.capgemini.com/in-en/jobs/"
+  },
+  "hcltech": {
+    "company": "HCLTech",
+    "prefix": "https://www.hcltech.com/careers/"
+  },
+  "oracle": {
+    "company": "Oracle",
+    "prefix": "https://careers.oracle.com/jobs/"
+  },
+  "ibm": {
+    "company": "IBM",
+    "prefix": "https://careers.ibm.com/job/"
+  },
+  "adobe": {
+    "company": "Adobe",
+    "prefix": "https://careers.adobe.com/us/en/job/"
+  },
+  "salesforce": {
+    "company": "Salesforce",
+    "prefix": "https://careers.salesforce.com/en/jobs/"
+  },
+  "cisco": {
+    "company": "Cisco",
+    "prefix": "https://jobs.cisco.com/jobs/ProjectDetail/"
+  },
+  "sap": {
+    "company": "SAP",
+    "prefix": "https://jobs.sap.com/job/"
+  },
+  "flipkart": {
+    "company": "Flipkart",
+    "prefix": "https://www.flipkartcareers.com/"
+  },
+  "swiggy": {
+    "company": "Swiggy",
+    "prefix": "https://careers.swiggy.com/"
+  },
+  "razorpay": {
+    "company": "Razorpay",
+    "prefix": "https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited/jobs/"
+  },
+  "phonepe": {
+    "company": "PhonePe",
+    "prefix": "https://job-boards.greenhouse.io/phonepe/jobs/"
+  },
+  "uber": {
+    "company": "Uber",
+    "prefix": "https://www.uber.com/global/en/careers/list/"
+  },
+  "atlassian": {
+    "company": "Atlassian",
+    "prefix": "https://www.atlassian.com/company/careers/details/"
+  },
+  "goldman-sachs": {
+    "company": "Goldman Sachs",
+    "prefix": "https://higher.gs.com/roles/"
+  },
+  "jpmorgan": {
+    "company": "JPMorganChase",
+    "prefix": "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/"
+  },
+  "morgan-stanley": {
+    "company": "Morgan Stanley",
+    "prefix": "https://morganstanley.tal.net/vx/lang-en-GB/mobile-0/brand-2/xf-12345/candidate/so/pm/1/pl/1/opp/"
+  },
+  "sutherland": {
+    "company": "Sutherland",
+    "prefix": "https://jobs.smartrecruiters.com/Sutherland/"
   }
 }

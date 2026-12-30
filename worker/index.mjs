@@ -47,7 +47,7 @@ export function ownerUpdate(u, owner) {
   }
   const c = u.callback_query
   if (c && String(c.from?.id) === owner && isPrivate(c.message) && c.message.from.is_bot &&
-      typeof c.id === 'string' && c.id.length <= 128 && typeof c.data === 'string' && /^[are]:[A-Za-z0-9_-]{43}$/.test(c.data)) {
+      typeof c.id === 'string' && c.id.length <= 128 && typeof c.data === 'string' && /^[aret]:[A-Za-z0-9_-]{43}$/.test(c.data)) {
     const message = sanitizeMessage(c.message)
     return message ? { update_id: u.update_id, callback_query: { id: c.id, from: { id: c.from.id }, message, data: c.data } } : null
   }

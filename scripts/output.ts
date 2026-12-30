@@ -14,7 +14,7 @@ if (fs.existsSync('dist/jobs')) {
 let size = 0
 const files = fs
   .readdirSync('dist', { recursive: true, encoding: 'utf8' })
-  .map((p) => 'dist/' + p)
+  .map((p) => 'dist/' + p.replaceAll('\\', '/'))
   .filter((p) => fs.statSync(p).isFile())
 for (const file of files) {
   const data = fs.readFileSync(file),
