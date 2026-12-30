@@ -598,8 +598,15 @@ function visiblePosting(parsed: ReturnType<typeof parsePage>): Obj[] {
     },
   ]
 }
+function orgMatches(orgName: unknown, ownerCompany: string) {
+  const raw = clean(orgName, 200)
+  if (!raw) return false
+  if (eq(raw, ownerCompany)) return true
+  const base = raw.split(/\s*(?:\||—|–|\s-\s)\s*/)[0]
+  return !!base && eq(base, ownerCompany)
+}
 function matchPosting(posts: Obj[], owner: { company: string }) {
-  const matches = posts.filter((p) => eq(obj(p.hiringOrganization).name, owner.company))
+  const matches = posts.filter((p) => orgMatches(obj(p.hiringOrganization).name, owner.company))
   if (posts.length !== 1 || matches.length !== 1) throw new Hold('ambiguous-or-missing-jobposting')
   return matches[0]
 }

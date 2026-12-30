@@ -1,4 +1,5 @@
 import { createReader, Hold } from './network.ts'
+import { createBrowserReader } from './browser.ts'
 import { createTelegram, createProcessor, recheck } from './bot.ts'
 import { createBatch, runBatch } from './batch.ts'
 import { createStore, publicationQuota } from './store.ts'
@@ -41,7 +42,7 @@ async function main() {
     return
   }
   const store = createStore(process.cwd(), true, testNow),
-    reader = createReader()
+    reader = createBrowserReader(createReader())
   validateRegistry(store.load().employers)
   const batch = createBatch(store, telegram)
   try {

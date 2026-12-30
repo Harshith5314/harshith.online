@@ -61,6 +61,9 @@ jobs:
         run: node scripts/intake/preflight.mjs
       - if: steps.preflight.outputs.needed == 'true'
         run: npm ci
+      - name: Install Chromium for JS-rendered job pages
+        if: steps.preflight.outputs.needed == 'true'
+        run: npx playwright install chromium
       - if: steps.preflight.outputs.needed == 'true'
         run: |
           git config user.name "Harshith Jobs Bot"
