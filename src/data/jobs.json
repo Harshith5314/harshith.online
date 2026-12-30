@@ -1,1 +1,45 @@
-[]
+[
+  {
+    "id": "deloitte-usi-services-support-associate-contact-center-37825",
+    "slug": "deloitte-usi-services-support-associate-contact-center-37825",
+    "employerId": "deloitte-usi",
+    "company": "Deloitte",
+    "companyLogo": null,
+    "role": "Services Support Associate, Contact Center",
+    "team": null,
+    "reqId": "378259",
+    "summary": "Services Support Associate, Contact Center role at Deloitte USI.",
+    "responsibilities": [],
+    "locations": [
+      "India"
+    ],
+    "workMode": null,
+    "employmentType": null,
+    "opportunityTypes": [],
+    "experienceLevels": [],
+    "experienceMin": null,
+    "experienceMax": null,
+    "eligibleBatches": [],
+    "qualifications": [],
+    "eligibility": null,
+    "requiredSkills": [],
+    "preferredSkills": [],
+    "salaryMin": null,
+    "salaryMax": null,
+    "stipend": null,
+    "currency": null,
+    "compensationPeriod": null,
+    "postedOn": null,
+    "addedOn": "2026-12-30T09:41:02.897Z",
+    "deadline": null,
+    "deadlineTimezone": null,
+    "verifiedOn": "2026-12-30",
+    "status": "live",
+    "applyUrl": "https://usijobs.deloitte.com/en_US/careersUSI/JobDetail?jobId=378259",
+    "sourceUrl": "https://usijobs.deloitte.com/en_US/careersUSI/JobDetail?jobId=378259",
+    "applicationSteps": [
+      "Open the official application page and submit your application directly."
+    ],
+    "preparationResources": []
+  }
+]
