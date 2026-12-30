@@ -106,5 +106,9 @@
   "sutherland": {
     "company": "Sutherland",
     "prefix": "https://jobs.smartrecruiters.com/Sutherland/"
+  },
+  "cisco-global": {
+    "company": "Cisco",
+    "prefix": "https://careers.cisco.com/global/en/job/"
   }
 }
