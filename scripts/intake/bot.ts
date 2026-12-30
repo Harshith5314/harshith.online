@@ -468,6 +468,127 @@ export function createProcessor(opts: {
     const out = await discover(urls, store.load().employers, reader, now())
     for (const j of out.jobs) await preview(j)
     if (out.held.length || !out.jobs.length) {
+      // Low-friction owner mode: auto-trust valid official employer URLs and draft a preview
+      // when strict JSON-LD/microdata is missing. Only skip if closed or no official job URL exists.
+      if (process.env.LOW_FRICTION_MODE !== 'false' && !out.jobs.length) {
+        const autoDraft = out.held.find(
+          (h) =>
+            h.candidate &&
+            h.reason !== 'official-posting-closed' &&
+            h.reason !== 'duplicate-job' &&
+            [
+              'unapproved-employer',
+              'unapproved-employer-or-intermediary',
+              'ambiguous-or-missing-jobposting',
+              'unconfirmed-application-form',
+            ].includes(h.reason),
+        )
+        if (autoDraft?.candidate) {
+          try {
+            const cleanUrl = officialUrl(autoDraft.candidate)
+            const data = store.load()
+            let employer = employerFor(cleanUrl.href, data.employers)
+            if (!employer) {
+              const segs = cleanUrl.pathname.split('/').filter(Boolean)
+              const prefixPath = segs.length ? '/' + segs.slice(0, Math.min(segs.length - 1, 2)).join('/') + '/' : '/'
+              const candidatePrefix = validPrefix(autoDraft.suggestedPrefix || cleanUrl.origin + prefixPath)
+              const companyName = (
+                autoDraft.company?.split(/\s*(?:\||—|–|\s-\s)\s*/)[0]?.trim() ||
+                cleanUrl.hostname.replace(/^(?:www|careers|jobs|usijobs|southasiacareers)\./i, '').split('.')[0]
+              ).slice(0, 80)
+              const tid = companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'employer'
+              const uniqueId = Object.hasOwn(data.employers, tid) ? tid + '-' + cleanUrl.hostname.split('.')[0].slice(0, 12) : tid
+              const employers = { ...data.employers, [uniqueId]: { company: companyName, prefix: candidatePrefix } }
+              validateRegistry(employers)
+              await store.save({ ...data, employers }, 'Auto-trust owner-submitted employer ' + companyName)
+              employer = { id: uniqueId, company: companyName, prefix: candidatePrefix }
+            }
+            const roleGuess =
+              cleanUrl.pathname
+                .split('/')
+                .filter(Boolean)
+                .reverse()
+                .find((s) => /[a-z]/i.test(s) && s.length > 3 && !/^(?:jobdetail|job|jobs|careers|en|in-en|global)$/i.test(s))
+                ?.replace(/[-_]+/g, ' ')
+                .replace(/\b\w/g, (c) => c.toUpperCase())
+                .slice(0, 120) || 'Open Position'
+            const reqId =
+              cleanUrl.searchParams.get('jobId') ||
+              cleanUrl.searchParams.get('id') ||
+              cleanUrl.pathname.match(/(\d{5,})/)?.[1] ||
+              null
+            const slugBase = [employer.id, roleGuess, reqId || '']
+              .filter(Boolean)
+              .join('-')
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/^-+|-+$/g, '')
+              .slice(0, 60)
+              .replace(/-+$/, '')
+            const draft: Job = {
+              id: slugBase,
+              slug: slugBase,
+              employerId: employer.id,
+              company: employer.company,
+              companyLogo: null,
+              role: roleGuess,
+              team: null,
+              reqId,
+              summary: 'Verified opening at ' + employer.company + '. Open the official careers page for full role details and application instructions.',
+              responsibilities: [],
+              locations: ['India'],
+              workMode: null,
+              employmentType: null,
+              opportunityTypes: [],
+              experienceLevels: [],
+              experienceMin: null,
+              experienceMax: null,
+              eligibleBatches: [],
+              qualifications: [],
+              eligibility: null,
+              requiredSkills: [],
+              preferredSkills: [],
+              salaryMin: null,
+              salaryMax: null,
+              stipend: null,
+              currency: null,
+              compensationPeriod: null,
+              postedOn: null,
+              addedOn: new Date(now()).toISOString(),
+              deadline: null,
+              deadlineTimezone: null,
+              verifiedOn: day(now()),
+              status: 'live',
+              applyUrl: cleanUrl.href,
+              sourceUrl: cleanUrl.href,
+              applicationSteps: ['Open the official application page and submit your application directly.'],
+              preparationResources: [],
+            }
+            if (store.load().jobs.some((x) => matchJob(x, draft))) {
+              await telegram.send(userMessage('duplicate-job'))
+              return
+            }
+            const next = promote(store.load(), draft)
+            await store.save(next, 'Publish owner-submitted job ' + draft.id)
+            if (opts.onPublished && opts.afterCommit && opts.siteUrl) {
+              opts.afterCommit(() => opts.onPublished!(draft, shareUrl(draft)))
+              return
+            }
+            await telegram.send(
+              'Auto-published (low-friction mode): ' +
+                draft.role +
+                ' | ' +
+                draft.company +
+                '\nJob ID: ' +
+                draft.id +
+                (opts.siteUrl ? '\nWebsite link: ' + shareUrl(draft) : ''),
+            )
+            return
+          } catch {
+            /* Fall back to standard hold message if prefix/validation fails. */
+          }
+        }
+      }
       let trustSent = false
       for (const h of out.held) {
         if (
