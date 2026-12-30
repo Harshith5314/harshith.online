@@ -30,7 +30,7 @@ permissions:
 jobs:
   poll:
     if: ${{ github.ref_name == 'main' && vars.JOB_BOT_ENABLED == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: write
@@ -63,6 +63,7 @@ jobs:
         run: npm ci
       - name: Install Chromium for JS-rendered job pages
         if: steps.preflight.outputs.needed == 'true'
+        continue-on-error: true
         run: npx playwright install chromium
       - if: steps.preflight.outputs.needed == 'true'
         run: |
