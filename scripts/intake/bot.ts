@@ -6,6 +6,7 @@ import { day, state } from '../../src/lib/time.ts'
 import { Hold, Closed, type Reader } from './network.ts'
 import {
   discover,
+  employerFor,
   extractOfficial,
   extractUrls,
   validPrefix,
@@ -198,6 +199,7 @@ const HELP = [
   '/share job-id — send only the individual website URL',
   '/details job-id — resend a share-ready job description and link after deployment is verified',
   '/close job-id — close a listing after confirming it is no longer open',
+  '/manual company | role | location(s) | official-apply-url | req-id | deadline-YYYY-MM-DD-or-none | summary — publish a manually verified job from a bot-blocked site (employer prefix must already be trusted via /trust; still runs duplicate and schema checks).',
   '/help — show commands',
   'Undisclosed deadlines are allowed only for verified open jobs. Ambiguous dates/links, login challenges and untrusted employers are held. Apply links are hidden after seven IST calendar days without successful re-verification.',
 ].join('\n\n')
@@ -229,6 +231,8 @@ function userMessage(code: string) {
     'tenant-prefix-required':
       'Use the employer-specific ATS tenant prefix; never a shared platform root.',
     'overlapping-employer-prefix': 'That prefix already overlaps an existing employer.',
+    'invalid-manual-job':
+      'Use: /manual company | role | location(s) | https://official-apply-url | req-id (optional) | YYYY-MM-DD or none (optional) | summary (optional). Company must match a trusted /trust employer.',
     'publish-gate-failed':
       'Validation or build failed. Nothing was pushed. Review the Actions run and retry.',
     'publish-conflict':
@@ -346,6 +350,103 @@ export function createProcessor(opts: {
         'Close owner-confirmed job',
       )
       await telegram.send('Listing closed and pushed: ' + id)
+      return
+    }
+    if (/^\/manual(?:\s|$)/i.test(text)) {
+      const raw = text.replace(/^\/manual\s*/i, '')
+      const parts = raw.split('|').map((x) => x.trim())
+      if (parts.length < 4 || parts.length > 7) throw new Hold('invalid-manual-job')
+      const [companyInput, roleInput, locationInput, applyInput, reqInput = '', deadlineInput = '', summaryInput = ''] = parts
+      if (!companyInput || !roleInput || !locationInput || !applyInput) throw new Hold('invalid-manual-job')
+      const locations = [...new Set(locationInput.split(',').map((x) => x.trim()).filter(Boolean))].slice(0, 10)
+      if (!locations.length) throw new Hold('invalid-manual-job')
+      const cleanApply = officialUrl(applyInput).href
+      const data = store.load()
+      const employer = employerFor(cleanApply, data.employers)
+      if (!employer) throw new Hold('unapproved-employer')
+      if (companyInput.toLowerCase() !== employer.company.toLowerCase()) throw new Hold('invalid-manual-job')
+      const isBlank = (v: string) => !v || /^(?:-|none|n\/a|not disclosed)$/i.test(v)
+      const reqId = isBlank(reqInput) ? null : reqInput.slice(0, 80)
+      let deadline: string | null = null
+      if (!isBlank(deadlineInput)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(deadlineInput)) throw new Hold('unparseable-deadline')
+        const [yy, mm, dd] = deadlineInput.split('-').map(Number)
+        const check = new Date(Date.UTC(yy, mm - 1, dd))
+        if (check.getUTCFullYear() !== yy || check.getUTCMonth() !== mm - 1 || check.getUTCDate() !== dd)
+          throw new Hold('unparseable-deadline')
+        if (deadlineInput < day(now())) throw new Hold('official-posting-closed')
+        deadline = deadlineInput
+      }
+      const slugBase = [employer.id, roleInput, reqId || '']
+        .filter(Boolean)
+        .join('-')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 60)
+        .replace(/-+$/, '')
+      if (!slugBase) throw new Hold('invalid-manual-job')
+      const todayIst = day(now())
+      const j: Job = {
+        id: slugBase,
+        slug: slugBase,
+        employerId: employer.id,
+        company: employer.company,
+        companyLogo: null,
+        role: roleInput.slice(0, 160),
+        team: null,
+        reqId,
+        summary: (
+          summaryInput.slice(0, 500) ||
+          'Verified opening for ' + roleInput.slice(0, 160) + ' at ' + employer.company + '. Full details and application instructions are available on the official careers page.'
+        ),
+        responsibilities: [],
+        locations,
+        workMode: null,
+        employmentType: null,
+        opportunityTypes: [],
+        experienceLevels: [],
+        experienceMin: null,
+        experienceMax: null,
+        eligibleBatches: [],
+        qualifications: [],
+        eligibility: null,
+        requiredSkills: [],
+        preferredSkills: [],
+        salaryMin: null,
+        salaryMax: null,
+        stipend: null,
+        currency: null,
+        compensationPeriod: null,
+        postedOn: null,
+        addedOn: new Date(now()).toISOString(),
+        deadline,
+        deadlineTimezone: deadline ? 'Asia/Kolkata' : null,
+        verifiedOn: todayIst,
+        status: 'live',
+        applyUrl: cleanApply,
+        sourceUrl: cleanApply,
+        applicationSteps: ['Open the official application page and submit your application directly.'],
+        preparationResources: [],
+      }
+      if (data.jobs.some((x) => matchJob(x, j))) {
+        await telegram.send(userMessage('duplicate-job'))
+        return
+      }
+      await store.save(promote(data, j), 'Publish manual verified job ' + j.id)
+      if (opts.onPublished && opts.afterCommit && opts.siteUrl) {
+        opts.afterCommit(() => opts.onPublished!(j, shareUrl(j)))
+        return
+      }
+      await telegram.send(
+        'Manual verified job saved: ' +
+          j.role +
+          ' | ' +
+          j.company +
+          '\nJob ID: ' +
+          j.id +
+          (opts.siteUrl ? '\nWebsite link (verify deployment before sharing): ' + shareUrl(j) : '\nConfigure SITE_URL for share links.'),
+      )
       return
     }
     if (text.startsWith('/')) {

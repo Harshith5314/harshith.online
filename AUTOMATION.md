@@ -51,8 +51,10 @@ Commands:
 - `/help`: usage
 - `/jobs [search]`: private search of existing records (up to 10 results; narrow by role, company, batch, skills or location).
 - `/share job-id`: returns only the matching website URL as a separate message for an active job; confirm the deployment before sharing. No listing directory is exposed by the website. The public GitHub source remains readable; this is not authentication.
+- `/details job-id`: resend the formatted share-ready job description and individual website URL after deployment is verified.
 - `/employers`: list trusted prefixes
 - `/close job-id`: close a listing you independently confirmed is closed
+- `/manual company | role | location(s) | official-apply-url | req-id | deadline-YYYY-MM-DD-or-none | summary`: publish a manually verified open job from a site that blocks automated bots (e.g. SPA `robots.txt` HTML shell like `zycus.sensehq.com`, or JS-only pages like `amazon.jobs`). Employer prefix must already be trusted via `/trust`. Still enforces official HTTPS URL checks, duplicate checks, valid/undisclosed deadline rules, and Zod schema validation.
 - Recheck / refresh: re-fetch details; manual edits are not allowed to override verified facts.
 
 For a new ATS not supported by the parser, or when robots.txt cannot be verified, open the job manually and share an accessible alternate official careers URL. Otherwise manually verify and use the existing content intake guide. Do not invent a deadline or treat a blocked page as proof of availability. An undisclosed deadline is allowed only when the official job-specific application is verified open. Inaccessible sources remain held privately; manually review through CONTENT_GUIDE.md, not an automatic bypass.
@@ -167,6 +169,31 @@ Remove the queue URL variable and queue secret (both must be unset for polling f
 then re-enable JOB_BOT_ENABLED and run the normal connection/processing check.
 Do not delete the inbox until verified drained. A pending webhook inbox is separate from
 Telegram's getUpdates queue.
+
+### PowerShell `setWebhook`, `getWebhookInfo`, and rollback (`deleteWebhook`)
+
+Never paste tokens or secrets into chat or repository files. Run interactively in PowerShell:
+
+```powershell
+# Set webhook (replace <WORKER_ORIGIN> with your https://<name>.<subdomain>.workers.dev URL)
+$tok = [System.Net.NetworkCredential]::new('', (Read-Host 'Bot token' -AsSecureString)).Password
+$wh  = [System.Net.NetworkCredential]::new('', (Read-Host 'TELEGRAM_WEBHOOK_SECRET' -AsSecureString)).Password
+$body = @{ url = '<WORKER_ORIGIN>/telegram'; secret_token = $wh; allowed_updates = @('message','callback_query'); drop_pending_updates = $false } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$tok/setWebhook" -ContentType 'application/json' -Body $body
+Remove-Variable tok,wh,body -ErrorAction SilentlyContinue
+
+# Verify webhook (without printing token)
+$tok = [System.Net.NetworkCredential]::new('', (Read-Host 'Bot token' -AsSecureString)).Password
+(Invoke-RestMethod -Method Get -Uri "https://api.telegram.org/bot$tok/getWebhookInfo").result | Select-Object url,pending_update_count,last_error_date,last_error_message
+Remove-Variable tok -ErrorAction SilentlyContinue
+
+# Rollback to getUpdates polling
+$tok = [System.Net.NetworkCredential]::new('', (Read-Host 'Bot token' -AsSecureString)).Password
+Invoke-RestMethod -Method Post -Uri "https://api.telegram.org/bot$tok/deleteWebhook" -ContentType 'application/json' -Body '{"drop_pending_updates":false}'
+Remove-Variable tok -ErrorAction SilentlyContinue
+```
+
+> **Note (GitHub Actions 60-day rule):** GitHub automatically disables scheduled workflows in public repositories after 60 days with no new commits (tags/releases do not reset the timer). Re-enable it in Actions → **Job intake (owner Telegram bot)** if paused after a quiet stretch.
 
 References: https://developers.cloudflare.com/d1/platform/pricing/ ,
 https://developers.cloudflare.com/workers/configuration/secrets/ ,

@@ -12,5 +12,6 @@ artifacts/
 .fixture-*/
 
 worker/wrangler.toml
+worker/wrangler.jsonc
 worker/.wrangler/
 worker/.dev.vars*
