@@ -84,5 +84,48 @@
       "Open the official application page and submit your application directly."
     ],
     "preparationResources": []
+  },
+  {
+    "id": "accenture-jobdetails-atci-5988886-s2081107-en",
+    "slug": "accenture-jobdetails-atci-5988886-s2081107-en",
+    "employerId": "accenture",
+    "company": "Accenture",
+    "companyLogo": null,
+    "role": "Jobdetails",
+    "team": null,
+    "reqId": "ATCI-5988886-S2081107_en",
+    "summary": "Verified opening at Accenture. Open the official careers page for full role details and application instructions.",
+    "responsibilities": [],
+    "locations": [
+      "India"
+    ],
+    "workMode": null,
+    "employmentType": null,
+    "opportunityTypes": [],
+    "experienceLevels": [],
+    "experienceMin": null,
+    "experienceMax": null,
+    "eligibleBatches": [],
+    "qualifications": [],
+    "eligibility": null,
+    "requiredSkills": [],
+    "preferredSkills": [],
+    "salaryMin": null,
+    "salaryMax": null,
+    "stipend": null,
+    "currency": null,
+    "compensationPeriod": null,
+    "postedOn": null,
+    "addedOn": "2026-12-31T09:42:03.457Z",
+    "deadline": null,
+    "deadlineTimezone": null,
+    "verifiedOn": "2026-12-31",
+    "status": "live",
+    "applyUrl": "https://www.accenture.com/in-en/careers/jobdetails?id=ATCI-5988886-S2081107_en",
+    "sourceUrl": "https://www.accenture.com/in-en/careers/jobdetails?id=ATCI-5988886-S2081107_en",
+    "applicationSteps": [
+      "Open the official application page and submit your application directly."
+    ],
+    "preparationResources": []
   }
 ]
